@@ -1,4 +1,4 @@
-const CACHE_NAME = 'doujin-list-v3';
+const CACHE_NAME = 'doujin-list-v4';
 const ASSETS = [
   './',
   './index.html',
