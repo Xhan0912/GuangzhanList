@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>同人展购物清单</title>
 <link rel="manifest" href="./manifest.json" />
 <meta name="theme-color" content="#c9a86a" />
 <link rel="apple-touch-icon" href="./icons/icon-192.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>逛展清单</title>
 <style>
   :root{
     --bg:#f6f4f0; --card:#fff; --line:#e8e2d8; --text:#3b342c; --sub:#8a8175;
@@ -112,7 +112,6 @@
   }
 </style>
 </head>
-
 <body>
 <div class="wrap">
   <h1>同人展购物清单</h1>
@@ -158,14 +157,14 @@
     <div class="filter-line">
       <span class="lbl">馆</span>
       <button class="chip on" data-hall="all">全部</button>
-      <button class="chip" data-hall="1">1馆</button>
-      <button class="chip" data-hall="2">2馆</button>
-      <button class="chip" data-hall="3">3馆</button>
-      <button class="chip" data-hall="4">4馆</button>
-      <button class="chip" data-hall="5">5馆</button>
-      <button class="chip" data-hall="6">6馆</button>
-      <button class="chip" data-hall="7">7馆</button>
-      <button class="chip" data-hall="8">8馆</button>
+      <button class="chip" data-hall="1">壹</button>
+      <button class="chip" data-hall="2">贰</button>
+      <button class="chip" data-hall="3">叁</button>
+      <button class="chip" data-hall="4">肆</button>
+      <button class="chip" data-hall="5">伍</button>
+      <button class="chip" data-hall="6">陆</button>
+      <button class="chip" data-hall="7">柒</button>
+      <button class="chip" data-hall="8">捌</button>
     </div>
     <div class="filter-line">
       <span class="lbl">售卖方式</span>
@@ -194,10 +193,10 @@
     <div class="grid">
       <label class="field">馆号 <b>*</b>
         <select id="f_hall">
-          <option value="1">1号馆</option><option value="2">2号馆</option>
-          <option value="3">3号馆</option><option value="4">4号馆</option>
-          <option value="5">5号馆</option><option value="6">6号馆</option>
-          <option value="7">7号馆</option><option value="8">8号馆</option>
+          <option value="1">壹</option><option value="2">贰</option>
+          <option value="3">叁</option><option value="4">肆</option>
+          <option value="5">伍</option><option value="6">陆</option>
+          <option value="7">柒</option><option value="8">捌</option>
         </select>
       </label>
       <label class="field">摊位号 <b>*</b>
@@ -310,11 +309,10 @@
 <div class="toast" id="toast"></div>
 
 <script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', ()=>{
-    navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('SW 注册失败', err));
-  });
-}
+/* ============ 馆名映射 ============ */
+const HALL_NAMES = {1:'壹',2:'贰',3:'叁',4:'肆',5:'伍',6:'陆',7:'柒',8:'捌'};
+function hallLabel(n){ return HALL_NAMES[n] || String(n); }
+
 /* ============ IndexedDB ============ */
 const DB_NAME = 'doujin_shopping_list';
 const STORE = 'items';
@@ -574,12 +572,13 @@ function filterItems(){
 
     if(q){
       const hall = String(it.hall_no||'');
+      const hl = hallLabel(it.hall_no);
       const booth = String(it.booth_no||'').toLowerCase();
       const name = String(it.name||'').toLowerCase();
       const hay = [
-        name, booth, hall,
-        `${hall}号馆`, `${hall}馆`,
-        `${hall}号馆 ${booth}`, `${hall}馆${booth}`, `${hall}号馆${booth}`
+        name, booth, hall, hl,
+        `${hall}号馆`, `${hall}馆`, `${hl}馆`,
+        `${hl} ${booth}`, `${hl}${booth}`, `${hall}号馆 ${booth}`, `${hall}馆${booth}`
       ].join(' ').toLowerCase();
       const terms = q.split(/\s+/).filter(Boolean);
       for(const t of terms){
@@ -616,7 +615,7 @@ function render(){
   Object.keys(groups).map(Number).sort((a,b)=>a-b).forEach(hall=>{
     const g = groups[hall];
     const pendingCount = g.filter(i=>i.status==='pending').length;
-    html += `<div class="hall-head">${hall}号馆 <span>共 ${g.length} 件 · 待买 ${pendingCount}</span></div>`;
+    html += `<div class="hall-head">${hallLabel(hall)} <span>共 ${g.length} 件 · 待买 ${pendingCount}</span></div>`;
     g.forEach(it=>{ html += itemHtml(it); });
   });
   card.innerHTML = html;
@@ -674,7 +673,7 @@ function itemHtml(it){
     <div class="it-body">
       <div class="line it-line1">
         <span class="tag ${it.category}">${catName}</span>
-        <span class="booth">${it.hall_no}号馆 · ${esc(it.booth_no)}</span>
+        <span class="booth">${hallLabel(it.hall_no)} · ${esc(it.booth_no)}</span>
         <span class="price">¥${it.price} × ${it.quantity} = ¥${sub}</span>
       </div>
       <div class="line it-line2">
@@ -733,7 +732,7 @@ function exportExcel(){
   if(list.length===0){ toast('当前没有可导出的展品'); return; }
   const headers = ['馆号','摊位号','名称','类型','价格','数量','小计','状态','归属','代购人','售卖方式','售卖日期','购买日期','场取截止','day1备货量','day2备货量','开摊时间','优先级','原作','作者','备注'];
   const rows = list.map(it=>[
-    it.hall_no, it.booth_no, it.name,
+    hallLabel(it.hall_no), it.booth_no, it.name,
     {benzi:'本子',guzi:'谷子',wuliao:'无料'}[it.category]||'',
     it.price, it.quantity, (it.price*it.quantity).toFixed(2),
     {pending:'待买',bought:'已买',missed:'未买到'}[it.status]||'',
@@ -763,7 +762,7 @@ function exportPdf(){
   let bodyHtml = '';
   Object.keys(groups).map(Number).sort((a,b)=>a-b).forEach(hall=>{
     const g = groups[hall];
-    bodyHtml += `<h2>${hall}号馆（共 ${g.length} 件）</h2>`;
+    bodyHtml += `<h2>${hallLabel(hall)}（共 ${g.length} 件）</h2>`;
     g.forEach(it=>{
       const catName = {benzi:'本子',guzi:'谷子',wuliao:'无料'}[it.category] || '本子';
       const sub = (it.price*it.quantity).toFixed(2).replace(/\.00$/,'');
@@ -776,7 +775,7 @@ function exportPdf(){
       bodyHtml += `<div class="row">
         ${it.cover_url ? `<img src="${it.cover_url}" class="cover">` : `<div class="cover ph">无图</div>`}
         <div class="body">
-          <div class="l1">[${catName}] ${it.hall_no}号馆 · ${esc(it.booth_no)}　<strong>¥${it.price} × ${it.quantity} = ¥${sub}</strong></div>
+          <div class="l1">[${catName}] ${hallLabel(it.hall_no)} · ${esc(it.booth_no)}　<strong>¥${it.price} × ${it.quantity} = ¥${sub}</strong></div>
           <div class="l2">${esc(it.name)}
             ${it.sale_method==='changqu' && it.pickup_deadline ? ` · 场取截止 ${esc(it.pickup_deadline)}` : ''}
             ${stText ? ` · ${stText}` : ''}
@@ -814,6 +813,13 @@ function exportPdf(){
   w.document.write(html);
   w.document.close();
   toast('已打开打印视图，选择“另存为 PDF”');
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('SW 注册失败', err));
+  });
 }
 </script>
 </body>
