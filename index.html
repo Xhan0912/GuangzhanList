@@ -49,7 +49,6 @@
   .hall-head{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font-weight:700;font-size:15px}
   .hall-head span{color:var(--sub);font-weight:400;font-size:12px}
 
-  /* 展品卡片 */
   .item{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
   .item:last-child{border-bottom:none}
   .cover{width:64px;height:86px;border-radius:8px;background:#eee;object-fit:cover;flex:none;border:1px solid var(--line);cursor:zoom-in}
@@ -87,7 +86,6 @@
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#333;color:#fff;padding:7px 12px;border-radius:8px;font-size:12px;opacity:0;transition:.2s;pointer-events:none;z-index:99}
   .toast.on{opacity:1}
 
-  /* 图片放大预览 */
   .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
   .lightbox.on{display:flex}
   .lightbox img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -117,7 +115,6 @@
 <div class="wrap">
   <h1>同人展购物清单</h1>
 
-  <!-- 顶部统计 -->
   <div class="card">
     <div class="row" style="margin-bottom:8px">
       <div class="grow" style="font-weight:700;font-size:14px">预算统计</div>
@@ -128,10 +125,9 @@
     <div class="stat" id="statBar"></div>
   </div>
 
-  <!-- 搜索 + 筛选 -->
   <div class="card filter-box">
     <div class="search-wrap">
-      <input id="searchInput" type="search" placeholder="搜索摊位号 / 馆号 / 展品名称…" />
+      <input id="searchInput" type="search" placeholder="搜索名称/摊位/馆/代购人/必买/类型/状态…" />
       <button class="search-clear" id="btnClearSearch" type="button">×</button>
     </div>
 
@@ -182,7 +178,6 @@
     </div>
   </div>
 
-  <!-- 列表 -->
   <div class="card" id="listCard"></div>
 </div>
 
@@ -236,7 +231,6 @@
         <input id="f_proxyfor" placeholder="代购人信息（昵称/联系方式）" />
       </label>
 
-      <!-- 售卖方式 左上 / 场取截止 右上 / 售卖日期 左下 / 购买日期 右下 -->
       <label class="field">售卖方式（选填）
         <select id="f_sale">
           <option value="">不指定</option>
@@ -304,17 +298,13 @@
   </div>
 </div>
 
-<!-- 图片放大 -->
 <div class="lightbox" id="lightbox"><img id="lightboxImg" alt=""></div>
-
 <div class="toast" id="toast"></div>
 
 <script>
-/* ============ 馆名映射 ============ */
 const HALL_NAMES = {1:'壹',2:'贰',3:'叁',4:'肆',5:'伍',6:'陆',7:'柒',8:'捌'};
 function hallLabel(n){ return HALL_NAMES[n] || String(n); }
 
-/* ============ IndexedDB ============ */
 const DB_NAME = 'doujin_shopping_list';
 const STORE = 'items';
 let db;
@@ -337,24 +327,14 @@ function getAll(){ return new Promise(res=>{ const r=tx().getAll(); r.onsuccess=
 function put(item){ return new Promise(res=>{ const r=tx('readwrite').put(item); r.onsuccess=()=>res(); }); }
 function del(id){ return new Promise(res=>{ const r=tx('readwrite').delete(id); r.onsuccess=()=>res(); }); }
 
-/* ============ 状态 ============ */
 let items = [];
-let state = {
-  status: 'all',
-  owner: 'all',
-  cat: 'all',
-  hall: 'all',
-  sale: 'all',
-  day: 'all',
-  q: ''
-};
+let state = { status:'all', owner:'all', cat:'all', hall:'all', sale:'all', day:'all', q:'' };
 let editingCover = null;
 
 const $ = s=>document.querySelector(s);
 const $$ = s=>Array.from(document.querySelectorAll(s));
 const toast = (m)=>{ const t=$('#toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),1600); };
 
-/* ============ 初始化 ============ */
 (async function init(){
   await openDB();
   items = await getAll();
@@ -362,7 +342,6 @@ const toast = (m)=>{ const t=$('#toast'); t.textContent=m; t.classList.add('on')
   render();
 })();
 
-/* ============ 事件绑定 ============ */
 function bindEvents(){
   $('#btnAdd').onclick = ()=>openSheet(null);
   $('#btnCancel').onclick = ()=>closeSheet();
@@ -448,7 +427,6 @@ function showPreview(){
   else { row.hidden=true; img.src=''; }
 }
 
-/* ============ 弹窗 ============ */
 function openSheet(item){
   editingCover = item?.cover_url || null;
   $('#sheetTitle').textContent = item ? '编辑展品' : '添加展品';
@@ -502,9 +480,7 @@ async function saveItem(){
   if(!Number.isFinite(stock_d2)) stock_d2 = null;
 
   let buyDay = $('#f_buyday').value;
-  if(!buyDay){
-    buyDay = (saleDay==='both') ? 'day1' : saleDay;
-  }
+  if(!buyDay){ buyDay = (saleDay==='both') ? 'day1' : saleDay; }
 
   const saleMethod = $('#f_sale').value;
   const pickupDeadline = saleMethod==='changqu' ? $('#f_pickup_deadline').value.trim() : '';
@@ -545,12 +521,33 @@ async function saveItem(){
   toast(oldId?'已保存':'已添加');
 }
 
-/* ============ 筛选与渲染 ============ */
+/* ============ 搜索增强 ============ */
 function effectiveBuyDay(it){
   if(it.buy_day) return it.buy_day;
   const d = it.sale_day || 'both';
   return d === 'both' ? 'day1' : d;
 }
+function buildHaystack(it){
+  const hall = String(it.hall_no || '');
+  const hl = hallLabel(it.hall_no);
+  const catName = {benzi:'本子',guzi:'谷子',wuliao:'无料'}[it.category] || '';
+  const statusName = {pending:'待买',bought:'已买',missed:'未买到'}[it.status] || '';
+  const ownerName = it.owner_type==='proxy' ? '代购' : '自用';
+  const saleName = it.sale_method==='changfan' ? '场贩' : (it.sale_method==='changqu' ? '场取' : '');
+  const dayName = {both:'双日',day1:'day1',day2:'day2'}[it.sale_day || 'both'] || '';
+  const prioName = {must:'必买',want:'想要',maybe:'随缘'}[it.priority] || '';
+  const buyDay = effectiveBuyDay(it);
+
+  return [
+    it.name, it.booth_no, hall, hl,
+    `${hall}号馆`, `${hall}馆`, `${hl}馆`, `${hl}号馆`,
+    `${hl}${it.booth_no}`, `${hl} ${it.booth_no}`, `${hall}号馆${it.booth_no}`,
+    it.proxy_for, ownerName,
+    catName, statusName, saleName, dayName, buyDay, prioName,
+    it.fandom, it.author, it.note, it.open_time, it.pickup_deadline
+  ].filter(Boolean).join(' ').toLowerCase();
+}
+
 function filterItems(){
   const q = state.q.toLowerCase();
   return items.filter(it=>{
@@ -572,15 +569,7 @@ function filterItems(){
     }
 
     if(q){
-      const hall = String(it.hall_no||'');
-      const hl = hallLabel(it.hall_no);
-      const booth = String(it.booth_no||'').toLowerCase();
-      const name = String(it.name||'').toLowerCase();
-      const hay = [
-        name, booth, hall, hl,
-        `${hall}号馆`, `${hall}馆`, `${hl}馆`,
-        `${hl} ${booth}`, `${hl}${booth}`, `${hall}号馆 ${booth}`, `${hall}馆${booth}`
-      ].join(' ').toLowerCase();
+      const hay = buildHaystack(it);
       const terms = q.split(/\s+/).filter(Boolean);
       for(const t of terms){
         if(!hay.includes(t)) return false;
@@ -681,7 +670,6 @@ function itemHtml(it){
         <span>${esc(it.name)}</span>
         ${it.sale_method==='changqu' && it.pickup_deadline ? `<span class="tag pickup">场取截止 ${esc(it.pickup_deadline)}</span>` : ''}
         ${stText ? `<span class="tag stock">${stText}</span>` : ''}
-        ${it.priority==='must'?'<span style="color:#d9534f;font-size:12px;font-weight:700">必买</span>':''}
       </div>
       ${extra.length ? `<div class="meta">${extra.join(' · ')}</div>` : ''}
       ${it.note ? `<div class="meta">备注：${esc(it.note)}</div>` : ''}
@@ -699,7 +687,6 @@ function itemHtml(it){
 }
 function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-/* ============ 统计 ============ */
 function renderStat(){
   const bought = items.filter(i=>i.status==='bought');
   const pending = items.filter(i=>i.status==='pending');
@@ -718,7 +705,6 @@ function renderStat(){
   `;
 }
 
-/* ============ 导出 Excel / PDF ============ */
 function download(filename, content, type='application/octet-stream'){
   const blob = new Blob([content], {type});
   const a = document.createElement('a');
