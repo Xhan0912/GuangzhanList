@@ -640,11 +640,14 @@ function stockText(it){
 
 function itemHtml(it){
   const catName = CAT_NAMES[it.category] || '本子';
-  const isFreeType = (it.category==='wuliao' || it.category==='daka');
-  const sub = (it.price*it.quantity).toFixed(2).replace(/\.00$/,'');
-  const priceHtml = (isFreeType && Number(it.price)===0)
-    ? `<span class="price">${catName}</span>`
-    : `<span class="price">¥${it.price} × ${it.quantity} = ¥${sub}</span>`;
+  const price = Number(it.price) || 0;
+  const qty = Number(it.quantity) || 0;
+  const sub = (price * qty).toFixed(2).replace(/\.00$/,'');
+
+  // 只要价格为 0，就不再显示 0×1=0
+  const priceHtml = (price === 0)
+    ? ''
+    : `<span class="price">¥${price} × ${qty} = ¥${sub}</span>`;
 
   const cover = it.cover_url
     ? `<img class="cover" src="${it.cover_url}" alt="" data-zoom="1">`
