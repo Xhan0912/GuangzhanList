@@ -130,39 +130,28 @@
   .back-top.on{display:flex}
   .back-top:active{transform:scale(.92)}
 
-  /* 放大预览：双指缩放 + 放大后拖动平移 */
-  .lightbox{
-    position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;
-    flex-direction:column;align-items:center;justify-content:center;z-index:100;padding:16px;
-    overflow:hidden;touch-action:none;
-  }
-  .lightbox.on{display:flex}
-  .lightbox-stage{
-    position:relative;max-width:100%;max-height:80vh;display:flex;
-    align-items:center;justify-content:center;overflow:visible;
-  }
-  .lightbox img{
-    max-width:100%;max-height:80vh;border-radius:10px;
-    box-shadow:0 8px 30px rgba(0,0,0,.5);
-    transition:transform .12s ease;cursor:zoom-in;
-    transform-origin:center center;
-    user-select:none;-webkit-user-drag:none;
-    will-change:transform;
-  }
-  .lightbox img.zoomed{cursor:grab}
-  .lightbox img.dragging{transition:none;cursor:grabbing}
-
-  .lb-nav{
-    position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;
-    border:none;background:rgba(255,255,255,.2);color:#fff;font-size:20px;line-height:36px;padding:0;
-  }
-  .lb-prev{left:-46px}
-  .lb-next{right:-46px}
-  .lb-info{color:#ddd;font-size:12px;margin-top:10px}
-  .lb-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px}
-  .lb-dot{width:28px;height:28px;border-radius:6px;object-fit:cover;border:2px solid transparent;opacity:.65;cursor:pointer}
-  .lb-dot.on{border-color:var(--gold);opacity:1}
-  .lb-hint{color:#999;font-size:11px;margin-top:6px}
+/* 放大预览：双指缩放 + 放大后拖动平移 */
+.lightbox{
+  position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;
+  flex-direction:column;align-items:center;justify-content:center;z-index:100;padding:16px;
+  overflow:hidden;touch-action:none;overscroll-behavior:contain;
+}
+.lightbox.on{display:flex}
+.lightbox-stage{
+  position:relative;max-width:100%;max-height:80vh;display:flex;
+  align-items:center;justify-content:center;overflow:visible;
+  touch-action:none;
+}
+.lightbox img{
+  max-width:100%;max-height:80vh;border-radius:10px;
+  box-shadow:0 8px 30px rgba(0,0,0,.5);
+  transform-origin:center center;
+  user-select:none;-webkit-user-drag:none;
+  will-change:transform;
+  cursor:zoom-in;
+}
+.lightbox img.zoomed{cursor:grab}
+.lightbox img.dragging{transition:none;cursor:grabbing}
   @media(max-width:560px){
     .lb-prev{left:-6px}
     .lb-next{right:-6px}
@@ -461,21 +450,70 @@ function lbResetTransform(animate=true){
   }
 }
 
+/* ===== Lightbox 缩放 / 平移状态 ===== */
+let lbScale = 1;
+let lbTx = 0, lbTy = 0;
+
+let lbLastDist = 0;
+let lbLastTap = 0;
+
+let lbSingle = false;
+let lbStartX = 0, lbStartY = 0;
+let lbBaseTx = 0, lbBaseTy = 0;
+let lbMoved = false;
+let lbLastTouchTime = 0;
+
+function lbImgEl(){ return $('#lightboxImg'); }
+
+function clampPan(){
+  const img = lbImgEl();
+  const stage = img.parentElement;
+  if(!img || !stage) return;
+
+  const maxX = Math.max(0, (img.clientWidth * lbScale - stage.clientWidth) / 2);
+  const maxY = Math.max(0, (img.clientHeight * lbScale - stage.clientHeight) / 2);
+
+  lbTx = Math.max(-maxX, Math.min(maxX, lbTx));
+  lbTy = Math.max(-maxY, Math.min(maxY, lbTy));
+}
+
+function lbApplyTransform(){
+  const img = lbImgEl();
+  clampPan();
+  img.style.transform = `translate(${lbTx}px, ${lbTy}px) scale(${lbScale})`;
+  img.classList.toggle('zoomed', lbScale > 1.02);
+}
+
+function lbResetTransform(animate=true){
+  const img = lbImgEl();
+  if(!animate) img.classList.add('dragging');
+  lbScale = 1; lbTx = 0; lbTy = 0;
+  lbApplyTransform();
+  if(!animate){
+    requestAnimationFrame(()=>img.classList.remove('dragging'));
+  }
+}
+
 function bindLightboxGestures(){
   const lb = $('#lightbox');
   const img = $('#lightboxImg');
 
-  // 双指缩放
+  // 双指缩放 + 单指平移
   lb.addEventListener('touchstart', e=>{
     lbLastTouchTime = Date.now();
+
     if(e.touches.length === 2){
       e.preventDefault();
-      lbPointerDown = false;
+      lbSingle = false;
       const [a,b] = e.touches;
       lbLastDist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    }else if(e.touches.length === 1){
+      img.classList.add('dragging');
+      return;
+    }
+
+    if(e.touches.length === 1){
       const t = e.touches[0];
-      lbPointerDown = true;
+      lbSingle = true;
       lbMoved = false;
       lbStartX = t.clientX;
       lbStartY = t.clientY;
@@ -493,17 +531,18 @@ function bindLightboxGestures(){
       if(lbLastDist > 0){
         const factor = dist / lbLastDist;
         lbScale = Math.max(1, Math.min(5, lbScale * factor));
-        if(lbScale <= 1.01){ lbTx = 0; lbTy = 0; }
+        if(lbScale <= 1.02){ lbScale = 1; lbTx = 0; lbTy = 0; }
         lbApplyTransform();
       }
       lbLastDist = dist;
       return;
     }
 
-    if(e.touches.length === 1 && lbPointerDown){
+    if(e.touches.length === 1 && lbSingle){
       const t = e.touches[0];
       const dx = t.clientX - lbStartX;
       const dy = t.clientY - lbStartY;
+
       if(Math.abs(dx) > 6 || Math.abs(dy) > 6) lbMoved = true;
 
       if(lbScale > 1.02){
@@ -518,36 +557,36 @@ function bindLightboxGestures(){
   lb.addEventListener('touchend', e=>{
     lbLastTouchTime = Date.now();
 
-    if(e.touches.length === 0){
-      img.classList.remove('dragging');
-      const wasDown = lbPointerDown;
-      lbPointerDown = false;
+    if(e.touches.length > 0) return;
 
-      if(wasDown && !lbMoved){
-        // 未缩放时轻点 -> 放大到 2 倍；已放大时轻点 -> 还原
-        if(lbScale <= 1.02){
-          lbScale = 2; lbTx = 0; lbTy = 0;
-          lbApplyTransform();
-        }else{
-          lbResetTransform();
-        }
-        return;
+    img.classList.remove('dragging');
+    const wasSingle = lbSingle;
+    lbSingle = false;
+
+    // 轻点：未放大 -> 放大到2倍；已放大 -> 还原
+    if(wasSingle && !lbMoved){
+      if(lbScale <= 1.02){
+        lbScale = 2; lbTx = 0; lbTy = 0;
+        lbApplyTransform();
+      }else{
+        lbResetTransform();
       }
+      return;
+    }
 
-      if(wasDown && lbMoved && lbScale <= 1.02){
-        // 未缩放且滑动 -> 切图
-        const t = e.changedTouches[0];
-        const dx = t.clientX - lbStartX;
-        const dy = t.clientY - lbStartY;
-        if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)){
-          if(dx < 0) lbGo(1); else lbGo(-1);
-        }
+    // 未放大且滑动 -> 切图
+    if(wasSingle && lbMoved && lbScale <= 1.02){
+      const t = e.changedTouches[0];
+      const dx = t.clientX - lbStartX;
+      const dy = t.clientY - lbStartY;
+      if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)){
+        if(dx < 0) lbGo(1); else lbGo(-1);
       }
     }
   }, {passive:true});
 
-  // 双击还原（触摸双击也可）
-  lb.addEventListener('touchend', e=>{
+  // 双击还原
+  lb.addEventListener('touchend', ()=>{
     const now = Date.now();
     if(now - lbLastTap < 280){
       if(lbScale > 1.02) lbResetTransform();
@@ -555,11 +594,11 @@ function bindLightboxGestures(){
     lbLastTap = now;
   });
 
-  // 鼠标拖动 / 滚轮（电脑）
+  // 鼠标拖动 + 滚轮
   lb.addEventListener('mousedown', e=>{
     if(e.button !== 0 || e.target.tagName === 'BUTTON') return;
     if(e.target.closest('.lb-dots')) return;
-    lbPointerDown = true;
+    lbSingle = true;
     lbMoved = false;
     lbStartX = e.clientX;
     lbStartY = e.clientY;
@@ -569,7 +608,7 @@ function bindLightboxGestures(){
   });
 
   lb.addEventListener('mousemove', e=>{
-    if(!lbPointerDown) return;
+    if(!lbSingle) return;
     const dx = e.clientX - lbStartX;
     const dy = e.clientY - lbStartY;
     if(Math.abs(dx) > 6 || Math.abs(dy) > 6) lbMoved = true;
@@ -581,14 +620,21 @@ function bindLightboxGestures(){
   });
 
   lb.addEventListener('mouseup', e=>{
-    if(!lbPointerDown) return;
-    lbPointerDown = false;
+    if(!lbSingle) return;
+    lbSingle = false;
     img.classList.remove('dragging');
     const dx = e.clientX - lbStartX;
     const dy = e.clientY - lbStartY;
     if(lbMoved && lbScale <= 1.02){
       if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)){
         if(dx < 0) lbGo(1); else lbGo(-1);
+      }
+    }else if(!lbMoved && e.target === img){
+      if(lbScale <= 1.02){
+        lbScale = 2; lbTx = 0; lbTy = 0;
+        lbApplyTransform();
+      }else{
+        lbResetTransform();
       }
     }
   });
