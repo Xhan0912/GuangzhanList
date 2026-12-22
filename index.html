@@ -33,6 +33,17 @@
   label.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub);flex:1;min-width:120px}
   label.field b{color:var(--red);font-weight:400}
 
+  /* 顶部操作区（手机端两行：添加独占，导出左右平分） */
+  .top-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+  .top-actions{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+  @media(max-width:560px){
+    .top-head{align-items:stretch}
+    .top-head .grow{width:100%;flex:0 0 100%}
+    .top-actions{width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .top-actions #btnAdd{grid-column:1 / -1}
+    .top-actions button{width:100%;text-align:center}
+  }
+
   .search-wrap{position:relative;margin-bottom:8px}
   .search-wrap input{padding-right:30px}
   .search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:transparent;color:var(--sub);font-size:15px;padding:2px 6px;cursor:pointer;display:none}
@@ -58,7 +69,12 @@
 
   .item{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
   .item:last-child{border-bottom:none}
-  .cover{width:64px;height:86px;border-radius:8px;background:#eee;object-fit:cover;flex:none;border:1px solid var(--line);cursor:zoom-in}
+  .cover-wrap{position:relative;flex:none}
+  .cover{width:64px;height:86px;border-radius:8px;background:#eee;object-fit:cover;display:block;flex:none;border:1px solid var(--line);cursor:zoom-in}
+  .cover-count{
+    position:absolute;right:3px;bottom:3px;background:rgba(0,0,0,.65);color:#fff;
+    font-size:10px;padding:1px 5px;border-radius:999px;line-height:1.4;pointer-events:none;
+  }
   .cover-ph{width:64px;height:86px;border-radius:8px;background:#f1ece2;display:flex;align-items:center;justify-content:center;color:#c9bfae;font-size:11px;flex:none;border:1px solid var(--line)}
   .it-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
   .it-right{display:flex;flex-direction:column;gap:6px;flex:none;margin-left:auto}
@@ -90,13 +106,43 @@
   .grid .field{flex:1 1 46%}
   .grid .field.full{flex:1 1 100%}
   .grid .field.hide{display:none !important}
-  .preview{width:64px;height:86px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
+  .preview-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .preview-item{position:relative}
+  .preview-img{width:54px;height:72px;border-radius:6px;object-fit:cover;border:1px solid var(--line);display:block}
+  .preview-del{
+    position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;
+    background:var(--red);color:#fff;border:none;font-size:11px;line-height:18px;text-align:center;padding:0;
+  }
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#333;color:#fff;padding:7px 12px;border-radius:8px;font-size:12px;opacity:0;transition:.2s;pointer-events:none;z-index:99}
   .toast.on{opacity:1}
 
-  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+  /* 多图放大预览 */
+  .lightbox{
+    position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;
+    flex-direction:column;align-items:center;justify-content:center;z-index:100;padding:16px;overflow:auto;
+  }
   .lightbox.on{display:flex}
-  .lightbox img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+  .lightbox-stage{position:relative;max-width:100%;max-height:80vh;display:flex;align-items:center;justify-content:center;overflow:visible}
+  .lightbox img{
+    max-width:100%;max-height:80vh;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5);
+    transition:transform .15s ease;cursor:zoom-in;
+  }
+  .lightbox img.zoomed{transform:scale(1.8);cursor:zoom-out}
+  .lb-nav{
+    position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;
+    border:none;background:rgba(255,255,255,.2);color:#fff;font-size:20px;line-height:36px;padding:0;
+  }
+  .lb-prev{left:-46px}
+  .lb-next{right:-46px}
+  .lb-info{color:#ddd;font-size:12px;margin-top:10px}
+  .lb-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  .lb-dot{width:28px;height:28px;border-radius:6px;object-fit:cover;border:2px solid transparent;opacity:.65;cursor:pointer}
+  .lb-dot.on{border-color:var(--gold);opacity:1}
+  .lb-hint{color:#999;font-size:11px;margin-top:6px}
+  @media(max-width:560px){
+    .lb-prev{left:-6px}
+    .lb-next{right:-6px}
+  }
 
   @media(max-width:560px){
     .wrap{padding:10px}
@@ -124,11 +170,13 @@
   <h1>同人展购物清单</h1>
 
   <div class="card">
-    <div class="row" style="margin-bottom:8px">
+    <div class="top-head">
       <div class="grow" style="font-weight:700;font-size:14px">预算统计</div>
-      <button class="primary" id="btnAdd">＋ 添加展品</button>
-      <button id="btnExportExcel">导出Excel</button>
-      <button id="btnExportPdf">导出PDF</button>
+      <div class="top-actions">
+        <button class="primary" id="btnAdd">＋ 添加展品</button>
+        <button id="btnExportExcel">导出Excel</button>
+        <button id="btnExportPdf">导出PDF</button>
+      </div>
     </div>
     <div class="stat" id="statBar"></div>
   </div>
@@ -285,14 +333,11 @@
       <label class="field full">备注（选填）
         <textarea id="f_note" placeholder="如 特典、限购、排队提示、#标签"></textarea>
       </label>
-      <label class="field full">封面图（选填）
-        <input id="f_cover" type="file" accept="image/*" />
+      <label class="field full">封面图（选填，可多选）
+        <input id="f_cover" type="file" accept="image/*" multiple />
       </label>
     </div>
-    <div class="row" style="margin-top:10px" id="previewRow" hidden>
-      <img id="previewImg" class="preview" />
-      <button class="small danger" id="btnClearCover">移除封面</button>
-    </div>
+    <div class="preview-list" id="previewList"></div>
     <div class="row" style="margin-top:14px;justify-content:flex-end">
       <button id="btnCancel">取消</button>
       <button class="primary" id="btnSave">保存</button>
@@ -300,7 +345,18 @@
   </div>
 </div>
 
-<div class="lightbox" id="lightbox"><img id="lightboxImg" alt=""></div>
+<!-- 图片放大 -->
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-stage">
+    <button class="lb-nav lb-prev" id="lbPrev" type="button">‹</button>
+    <img id="lightboxImg" alt="">
+    <button class="lb-nav lb-next" id="lbNext" type="button">›</button>
+  </div>
+  <div class="lb-info" id="lbInfo"></div>
+  <div class="lb-dots" id="lbDots"></div>
+  <div class="lb-hint">点击图片可进一步放大 / 还原</div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -331,7 +387,9 @@ function del(id){ return new Promise(res=>{ const r=tx('readwrite').delete(id); 
 
 let items = [];
 let state = { status:'all', owner:'all', cat:'all', hall:'all', sale:'all', day:'all', q:'' };
-let editingCover = null;
+let editingCovers = [];
+let lbList = [];
+let lbIdx = 0;
 
 const $ = s=>document.querySelector(s);
 const $$ = s=>Array.from(document.querySelectorAll(s));
@@ -344,14 +402,35 @@ const toast = (m)=>{ const t=$('#toast'); t.textContent=m; t.classList.add('on')
   render();
 })();
 
+function getCovers(it){
+  if(Array.isArray(it.covers) && it.covers.length) return it.covers;
+  if(it.cover_url) return [it.cover_url];
+  return [];
+}
+
 function bindEvents(){
   $('#btnAdd').onclick = ()=>openSheet(null);
   $('#btnCancel').onclick = ()=>closeSheet();
   $('#btnSave').onclick = saveItem;
   $('#mask').addEventListener('click', e=>{ if(e.target.id==='mask') closeSheet(); });
 
-  $('#lightbox').onclick = ()=>$('#lightbox').classList.remove('on');
-  document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ $('#lightbox').classList.remove('on'); closeSheet(); } });
+  $('#lightbox').addEventListener('click', e=>{
+    if(e.target.id === 'lightbox') closeLightbox();
+  });
+  $('#lightboxImg').onclick = e=>{
+    e.stopPropagation();
+    $('#lightboxImg').classList.toggle('zoomed');
+  };
+  $('#lbPrev').onclick = e=>{ e.stopPropagation(); lbGo(-1); };
+  $('#lbNext').onclick = e=>{ e.stopPropagation(); lbGo(1); };
+
+  document.addEventListener('keydown', e=>{
+    if(e.key === 'Escape'){ closeLightbox(); closeSheet(); }
+    if($('#lightbox').classList.contains('on')){
+      if(e.key === 'ArrowLeft') lbGo(-1);
+      if(e.key === 'ArrowRight') lbGo(1);
+    }
+  });
 
   const si = $('#searchInput');
   si.addEventListener('input', ()=>{
@@ -374,26 +453,15 @@ function bindEvents(){
     }
   };
 
-  $('#f_cover').onchange = e=>{
-    const f = e.target.files[0]; if(!f) return;
-    const reader = new FileReader();
-    reader.onload = ev=>{
-      const img = new Image();
-      img.onload = ()=>{
-        const maxW = 480;
-        const scale = Math.min(1, maxW/img.width);
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width*scale);
-        c.height = Math.round(img.height*scale);
-        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-        editingCover = c.toDataURL('image/jpeg', 0.78);
-        showPreview();
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(f);
+  $('#f_cover').onchange = async e=>{
+    const files = Array.from(e.target.files || []);
+    for(const f of files){
+      const dataUrl = await compressImageFile(f, 480);
+      if(dataUrl) editingCovers.push(dataUrl);
+    }
+    e.target.value = '';
+    renderPreviewList();
   };
-  $('#btnClearCover').onclick = ()=>{ editingCover=null; $('#f_cover').value=''; showPreview(); };
 
   bindChips('[data-status]', 'status');
   bindChips('[data-owner]', 'owner');
@@ -405,6 +473,28 @@ function bindEvents(){
   $('#btnExportExcel').onclick = exportExcel;
   $('#btnExportPdf').onclick = exportPdf;
 }
+
+function compressImageFile(file, maxW){
+  return new Promise(resolve=>{
+    const reader = new FileReader();
+    reader.onload = ev=>{
+      const img = new Image();
+      img.onload = ()=>{
+        const scale = Math.min(1, maxW / img.width);
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = ()=>resolve(null);
+      img.src = ev.target.result;
+    };
+    reader.onerror = ()=>resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
 function bindChips(sel, key){
   $$(sel).forEach(btn=>btn.onclick=()=>{
     $$(sel).forEach(b=>b.classList.remove('on'));
@@ -419,14 +509,26 @@ function togglePickupField(){
   if(isPickup){ wrap.classList.remove('hide'); }
   else { wrap.classList.add('hide'); }
 }
-function showPreview(){
-  const row = $('#previewRow'), img = $('#previewImg');
-  if(editingCover){ img.src = editingCover; row.hidden=false; }
-  else { row.hidden=true; img.src=''; }
+
+function renderPreviewList(){
+  const box = $('#previewList');
+  if(!editingCovers.length){ box.innerHTML = ''; return; }
+  box.innerHTML = editingCovers.map((src, idx)=>`
+    <div class="preview-item">
+      <img class="preview-img" src="${src}" alt="">
+      <button class="preview-del" type="button" data-del-idx="${idx}">×</button>
+    </div>
+  `).join('');
+  box.querySelectorAll('[data-del-idx]').forEach(b=>{
+    b.onclick = ()=>{
+      editingCovers.splice(Number(b.dataset.delIdx), 1);
+      renderPreviewList();
+    };
+  });
 }
 
 function openSheet(item){
-  editingCover = item?.cover_url || null;
+  editingCovers = item ? [...getCovers(item)] : [];
   $('#sheetTitle').textContent = item ? '编辑展品' : '添加展品';
   $('#f_id').value = item?.id || '';
   const hallVal = item?.hall_no || 1;
@@ -455,7 +557,7 @@ function openSheet(item){
   $('#f_note').value = item?.note || '';
   $('#f_cover').value = '';
   togglePickupField();
-  showPreview();
+  renderPreviewList();
   $('#mask').classList.add('on');
 }
 function closeSheet(){ $('#mask').classList.remove('on'); }
@@ -504,7 +606,9 @@ async function saveItem(){
     fandom: $('#f_fandom').value.trim(),
     author: $('#f_author').value.trim(),
     note: $('#f_note').value.trim(),
-    cover_url: editingCover || '',
+
+    covers: [...editingCovers],
+    cover_url: editingCovers[0] || '',
     created_at: oldId ? (items.find(i=>i.id===oldId)?.created_at || Date.now()) : Date.now(),
     updated_at: Date.now()
   };
@@ -513,6 +617,41 @@ async function saveItem(){
   closeSheet();
   render();
   toast(oldId?'已保存':'已添加');
+}
+
+/* ============ 图片放大预览 ============ */
+function openLightbox(images, startIdx=0){
+  if(!images || !images.length) return;
+  lbList = images;
+  lbIdx = Math.max(0, Math.min(startIdx, images.length - 1));
+  $('#lightboxImg').classList.remove('zoomed');
+  updateLightbox();
+  $('#lightbox').classList.add('on');
+}
+function closeLightbox(){
+  $('#lightbox').classList.remove('on');
+  $('#lightboxImg').classList.remove('zoomed');
+}
+function updateLightbox(){
+  $('#lightboxImg').src = lbList[lbIdx];
+  $('#lightboxImg').classList.remove('zoomed');
+  $('#lbInfo').textContent = lbList.length > 1 ? `${lbIdx + 1} / ${lbList.length}` : '';
+  $('#lbPrev').style.display = lbList.length > 1 ? '' : 'none';
+  $('#lbNext').style.display = lbList.length > 1 ? '' : 'none';
+  const dots = $('#lbDots');
+  if(lbList.length > 1){
+    dots.innerHTML = lbList.map((src, i)=>`<img src="${src}" class="lb-dot ${i===lbIdx?'on':''}" data-lb-dot="${i}" alt="">`).join('');
+    dots.querySelectorAll('[data-lb-dot]').forEach(d=>{
+      d.onclick = e=>{ e.stopPropagation(); lbIdx = Number(d.dataset.lbDot); updateLightbox(); };
+    });
+  }else{
+    dots.innerHTML = '';
+  }
+}
+function lbGo(delta){
+  if(lbList.length <= 1) return;
+  lbIdx = (lbIdx + delta + lbList.length) % lbList.length;
+  updateLightbox();
 }
 
 /* ============ 搜索与筛选 ============ */
@@ -623,9 +762,13 @@ function render(){
     render();
     toast('状态已更新');
   });
-  card.querySelectorAll('.cover[data-zoom]').forEach(img=>img.onclick=()=>{
-    $('#lightboxImg').src = img.src;
-    $('#lightbox').classList.add('on');
+
+  card.querySelectorAll('.cover-wrap[data-zoom-id]').forEach(wrap=>{
+    const id = wrap.dataset.zoomId;
+    wrap.onclick = ()=>{
+      const it = items.find(i=>i.id===id);
+      if(it) openLightbox(getCovers(it), 0);
+    };
   });
 }
 
@@ -644,14 +787,21 @@ function itemHtml(it){
   const qty = Number(it.quantity) || 0;
   const sub = (price * qty).toFixed(2).replace(/\.00$/,'');
 
-  // 只要价格为 0，就不再显示 0×1=0
   const priceHtml = (price === 0)
     ? ''
     : `<span class="price">¥${price} × ${qty} = ¥${sub}</span>`;
 
-  const cover = it.cover_url
-    ? `<img class="cover" src="${it.cover_url}" alt="" data-zoom="1">`
-    : `<div class="cover-ph">无图</div>`;
+  const covers = getCovers(it);
+  let coverHtml;
+  if(covers.length){
+    coverHtml = `<div class="cover-wrap" data-zoom-id="${it.id}">
+      <img class="cover" src="${covers[0]}" alt="">
+      ${covers.length > 1 ? `<span class="cover-count">${covers.length}</span>` : ''}
+    </div>`;
+  }else{
+    coverHtml = `<div class="cover-ph">无图</div>`;
+  }
+
   const stText = stockText(it);
   const extra = [];
   if(it.open_time) extra.push(`开摊 ${esc(it.open_time)}`);
@@ -659,7 +809,7 @@ function itemHtml(it){
   if(it.author) extra.push('作者：'+esc(it.author));
 
   return `<div class="item">
-    ${cover}
+    ${coverHtml}
     <div class="it-body">
       <div class="line it-line1">
         <span class="tag ${it.category}">${catName}</span>
@@ -753,15 +903,17 @@ function exportPdf(){
       const catName = CAT_NAMES[it.category] || '本子';
       const isFreeType = (it.category==='wuliao' || it.category==='daka');
       const sub = (it.price*it.quantity).toFixed(2).replace(/\.00$/,'');
-      const priceStr = (isFreeType && Number(it.price)===0) ? catName : `¥${it.price} × ${it.quantity} = ¥${sub}`;
+      const priceStr = (Number(it.price)===0) ? catName : `¥${it.price} × ${it.quantity} = ¥${sub}`;
       const stText = stockText(it);
       const extra = [];
       if(it.open_time) extra.push(`开摊 ${esc(it.open_time)}`);
       if(it.fandom) extra.push('原作：'+esc(it.fandom));
       if(it.author) extra.push('作者：'+esc(it.author));
       if(it.note) extra.push('备注：'+esc(it.note));
+      const covers = getCovers(it);
+      const coverSrc = covers[0] || it.cover_url || '';
       bodyHtml += `<div class="row">
-        ${it.cover_url ? `<img src="${it.cover_url}" class="cover">` : `<div class="cover ph">无图</div>`}
+        ${coverSrc ? `<img src="${coverSrc}" class="cover">` : `<div class="cover ph">无图</div>`}
         <div class="body">
           <div class="l1">[${catName}] ${hallLabel(it.hall_no)} · ${esc(it.booth_no)}　<strong>${priceStr}</strong></div>
           <div class="l2">${esc(it.name)}
