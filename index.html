@@ -105,7 +105,9 @@
   .grid .field.full{flex:1 1 100%}
   .grid .field.hide{display:none !important}
   .preview-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .preview-item{position:relative}
+  .preview-item{position:relative;cursor:grab;touch-action:none;user-select:none}
+  .preview-item.dragging{opacity:.45;transform:scale(1.05);z-index:2}
+  .preview-item.drag-over{outline:2px dashed var(--gold);outline-offset:2px}
   .preview-img{width:54px;height:72px;border-radius:6px;object-fit:cover;border:1px solid var(--line);display:block}
   .preview-del{
     position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;
@@ -658,20 +660,92 @@ function togglePickupField(){
   else { wrap.classList.add('hide'); }
 }
 
+function moveCover(from, to){
+  if(from === to || from < 0 || to < 0 || from >= editingCovers.length || to >= editingCovers.length) return;
+  const [item] = editingCovers.splice(from, 1);
+  editingCovers.splice(to, 0, item);
+  renderPreviewList();
+}
+
 function renderPreviewList(){
   const box = $('#previewList');
   if(!editingCovers.length){ box.innerHTML = ''; return; }
+
   box.innerHTML = editingCovers.map((src, idx)=>`
-    <div class="preview-item">
+    <div class="preview-item" data-idx="${idx}" draggable="true">
       <img class="preview-img" src="${src}" alt="">
       <button class="preview-del" type="button" data-del-idx="${idx}">×</button>
     </div>
   `).join('');
+
+  // 删除
   box.querySelectorAll('[data-del-idx]').forEach(b=>{
-    b.onclick = ()=>{
+    b.onclick = e=>{
+      e.stopPropagation();
       editingCovers.splice(Number(b.dataset.delIdx), 1);
       renderPreviewList();
     };
+  });
+
+  // 鼠标拖拽排序（桌面端）
+  let dragFrom = -1;
+  box.querySelectorAll('.preview-item').forEach(el=>{
+    el.addEventListener('dragstart', e=>{
+      dragFrom = Number(el.dataset.idx);
+      el.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try{ e.dataTransfer.setData('text/plain', String(dragFrom)); }catch(_){}
+    });
+    el.addEventListener('dragend', ()=>{
+      dragFrom = -1;
+      el.classList.remove('dragging');
+      box.querySelectorAll('.preview-item').forEach(x=>x.classList.remove('drag-over'));
+    });
+    el.addEventListener('dragover', e=>{
+      e.preventDefault();
+      if(dragFrom < 0) return;
+      box.querySelectorAll('.preview-item').forEach(x=>x.classList.remove('drag-over'));
+      el.classList.add('drag-over');
+    });
+    el.addEventListener('drop', e=>{
+      e.preventDefault();
+      if(dragFrom < 0) return;
+      const to = Number(el.dataset.idx);
+      el.classList.remove('drag-over');
+      moveCover(dragFrom, to);
+    });
+  });
+
+  // 触摸拖动排序（手机端）
+  let touchDragFrom = -1;
+  box.querySelectorAll('.preview-item').forEach(el=>{
+    el.addEventListener('touchstart', e=>{
+      if(e.target.closest('.preview-del')) return;
+      touchDragFrom = Number(el.dataset.idx);
+      el.classList.add('dragging');
+    }, {passive:true});
+
+    el.addEventListener('touchmove', e=>{
+      if(touchDragFrom < 0) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      const target = document.elementFromPoint(t.clientX, t.clientY);
+      const itemEl = target?.closest?.('.preview-item');
+      box.querySelectorAll('.preview-item').forEach(x=>x.classList.remove('drag-over'));
+      if(itemEl) itemEl.classList.add('drag-over');
+    }, {passive:false});
+
+    el.addEventListener('touchend', e=>{
+      if(touchDragFrom < 0) return;
+      const t = e.changedTouches[0];
+      const target = document.elementFromPoint(t.clientX, t.clientY);
+      const itemEl = target?.closest?.('.preview-item');
+      const to = itemEl ? Number(itemEl.dataset.idx) : touchDragFrom;
+      const from = touchDragFrom;
+      touchDragFrom = -1;
+      box.querySelectorAll('.preview-item').forEach(x=>x.classList.remove('dragging','drag-over'));
+      if(from !== to) moveCover(from, to);
+    }, {passive:true});
   });
 }
 
