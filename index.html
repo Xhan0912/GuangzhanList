@@ -105,7 +105,9 @@
   .grid .field.full{flex:1 1 100%}
   .grid .field.hide{display:none !important}
   .preview-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .preview-item{position:relative}
+  .preview-item{position:relative;cursor:grab;touch-action:none;user-select:none}
+  .preview-item.dragging{opacity:.45;transform:scale(1.05);z-index:2}
+  .preview-item.drag-over{outline:2px dashed var(--gold);outline-offset:2px}
   .preview-img{width:54px;height:72px;border-radius:6px;object-fit:cover;border:1px solid var(--line);display:block}
   .preview-del{
     position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;
@@ -152,6 +154,17 @@
 }
 .lightbox img.zoomed{cursor:grab}
 .lightbox img.dragging{transition:none;cursor:grabbing}
+  .lb-nav{
+    position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;
+    border:none;background:rgba(255,255,255,.2);color:#fff;font-size:20px;line-height:36px;padding:0;
+  }
+  .lb-prev{left:-46px}
+  .lb-next{right:-46px}
+  .lb-info{color:#ddd;font-size:12px;margin-top:10px}
+  .lb-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  .lb-dot{width:28px;height:28px;border-radius:6px;object-fit:cover;border:2px solid transparent;opacity:.65;cursor:pointer}
+  .lb-dot.on{border-color:var(--gold);opacity:1}
+  .lb-hint{color:#999;font-size:11px;margin-top:6px}
   @media(max-width:560px){
     .lb-prev{left:-6px}
     .lb-next{right:-6px}
@@ -423,45 +436,15 @@ function getCovers(it){
   return [];
 }
 
-/* ===== Lightbox 缩放 / 平移状态 ===== */
+/* ===== Lightbox 缩放 / 平移状态（唯一一份） ===== */
 let lbScale = 1;
 let lbTx = 0, lbTy = 0;
 let lbLastDist = 0;
 let lbLastTap = 0;
-let lbPointerDown = false;
-let lbStartX = 0, lbStartY = 0;
-let lbBaseTx = 0, lbBaseTy = 0;
-let lbMoved = false;
-let lbLastTouchTime = 0;
-
-function lbApplyTransform(){
-  const img = $('#lightboxImg');
-  img.style.transform = `translate(${lbTx}px, ${lbTy}px) scale(${lbScale})`;
-  img.classList.toggle('zoomed', lbScale > 1.02);
-}
-
-function lbResetTransform(animate=true){
-  const img = $('#lightboxImg');
-  if(!animate) img.classList.add('dragging');
-  lbScale = 1; lbTx = 0; lbTy = 0;
-  lbApplyTransform();
-  if(!animate){
-    requestAnimationFrame(()=>img.classList.remove('dragging'));
-  }
-}
-
-/* ===== Lightbox 缩放 / 平移状态 ===== */
-let lbScale = 1;
-let lbTx = 0, lbTy = 0;
-
-let lbLastDist = 0;
-let lbLastTap = 0;
-
 let lbSingle = false;
 let lbStartX = 0, lbStartY = 0;
 let lbBaseTx = 0, lbBaseTy = 0;
 let lbMoved = false;
-let lbLastTouchTime = 0;
 
 function lbImgEl(){ return $('#lightboxImg'); }
 
@@ -500,8 +483,6 @@ function bindLightboxGestures(){
 
   // 双指缩放 + 单指平移
   lb.addEventListener('touchstart', e=>{
-    lbLastTouchTime = Date.now();
-
     if(e.touches.length === 2){
       e.preventDefault();
       lbSingle = false;
@@ -555,15 +536,12 @@ function bindLightboxGestures(){
   }, {passive:false});
 
   lb.addEventListener('touchend', e=>{
-    lbLastTouchTime = Date.now();
-
     if(e.touches.length > 0) return;
 
     img.classList.remove('dragging');
     const wasSingle = lbSingle;
     lbSingle = false;
 
-    // 轻点：未放大 -> 放大到2倍；已放大 -> 还原
     if(wasSingle && !lbMoved){
       if(lbScale <= 1.02){
         lbScale = 2; lbTx = 0; lbTy = 0;
@@ -574,7 +552,6 @@ function bindLightboxGestures(){
       return;
     }
 
-    // 未放大且滑动 -> 切图
     if(wasSingle && lbMoved && lbScale <= 1.02){
       const t = e.changedTouches[0];
       const dx = t.clientX - lbStartX;
