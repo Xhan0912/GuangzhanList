@@ -165,6 +165,27 @@
   .lb-dot{width:28px;height:28px;border-radius:6px;object-fit:cover;border:2px solid transparent;opacity:.65;cursor:pointer}
   .lb-dot.on{border-color:var(--gold);opacity:1}
   .lb-hint{color:#999;font-size:11px;margin-top:6px}
+
+  .lb-close{
+    position:fixed;
+    top:18px;
+    right:18px;
+    width:40px;
+    height:40px;
+    border-radius:50%;
+    border:1px solid rgba(255,255,255,.35);
+    background:rgba(0,0,0,.45);
+    color:#fff;
+    font-size:24px;
+    line-height:36px;
+    text-align:center;
+    padding:0;
+    z-index:110;
+    cursor:pointer;
+    backdrop-filter:blur(4px);
+  }
+  .lb-close:active{transform:scale(.92)}
+
   @media(max-width:560px){
     .lb-prev{left:-6px}
     .lb-next{right:-6px}
@@ -375,6 +396,7 @@
 </div>
 
 <div class="lightbox" id="lightbox">
+  <button class="lb-close" id="lbClose" type="button" aria-label="关闭">×</button>
   <div class="lightbox-stage">
     <button class="lb-nav lb-prev" id="lbPrev" type="button">‹</button>
     <img id="lightboxImg" alt="">
@@ -644,6 +666,7 @@ function bindEvents(){
   });
   $('#lbPrev').onclick = e=>{ e.stopPropagation(); lbGo(-1); };
   $('#lbNext').onclick = e=>{ e.stopPropagation(); lbGo(1); };
+  $('#lbClose').onclick = e=>{ e.stopPropagation(); closeLightbox(); };
 
   bindLightboxGestures();
 
