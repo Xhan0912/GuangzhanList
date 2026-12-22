@@ -606,7 +606,7 @@ function bindEvents(){
   $('#f_cover').onchange = async e=>{
     const files = Array.from(e.target.files || []);
     for(const f of files){
-      const dataUrl = await compressImageFile(f, 480);
+      const dataUrl = await compressImageFile(f, 960);
       if(dataUrl) editingCovers.push(dataUrl);
     }
     e.target.value = '';
@@ -635,7 +635,7 @@ function compressImageFile(file, maxW){
         c.width = Math.round(img.width * scale);
         c.height = Math.round(img.height * scale);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', 0.78));
+        resolve(c.toDataURL('image/jpeg', 0.9));
       };
       img.onerror = ()=>resolve(null);
       img.src = ev.target.result;
