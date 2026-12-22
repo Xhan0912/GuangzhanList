@@ -49,6 +49,13 @@
   .hall-head{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font-weight:700;font-size:15px}
   .hall-head span{color:var(--sub);font-weight:400;font-size:12px}
 
+  .result-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:2px 2px 8px;margin-bottom:4px;border-bottom:1px solid var(--line);
+    font-size:12px;color:var(--sub);
+  }
+  .result-bar b{color:var(--gold-dark);font-size:14px}
+
   .item{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
   .item:last-child{border-bottom:none}
   .cover{width:64px;height:86px;border-radius:8px;background:#eee;object-fit:cover;flex:none;border:1px solid var(--line);cursor:zoom-in}
@@ -63,6 +70,7 @@
   .tag.benzi{background:#e8f0fb;color:#3f6fa8}
   .tag.guzi{background:#fdeee8;color:#c26a4a}
   .tag.wuliao{background:#eaf5ec;color:#4f8a60}
+  .tag.daka{background:#fff4d6;color:#a87a14}
   .tag.sale{background:#f0edff;color:#6a5acd}
   .tag.stock{background:#f5f1e6;color:#7a6a45}
   .tag.pickup{background:#ffece6;color:#b5543d}
@@ -150,6 +158,7 @@
       <button class="chip" data-cat="benzi">本子</button>
       <button class="chip" data-cat="guzi">谷子</button>
       <button class="chip" data-cat="wuliao">无料</button>
+      <button class="chip" data-cat="daka">打卡</button>
     </div>
     <div class="filter-line">
       <span class="lbl">馆</span>
@@ -160,7 +169,6 @@
       <button class="chip" data-hall="4">肆</button>
       <button class="chip" data-hall="5">伍</button>
       <button class="chip" data-hall="6">陆</button>
-      <button class="chip" data-hall="7">柒</button>
       <button class="chip" data-hall="8">捌</button>
     </div>
     <div class="filter-line">
@@ -192,17 +200,17 @@
           <option value="1">壹</option><option value="2">贰</option>
           <option value="3">叁</option><option value="4">肆</option>
           <option value="5">伍</option><option value="6">陆</option>
-          <option value="7">柒</option><option value="8">捌</option>
+          <option value="8">捌</option>
         </select>
       </label>
       <label class="field">摊位号 <b>*</b>
         <input id="f_booth" placeholder="如 A01" />
       </label>
       <label class="field full">展品名称 <b>*</b>
-        <input id="f_name" placeholder="如 【息淮】轻声说" />
+        <input id="f_name" placeholder="如 西游记" />
       </label>
       <label class="field">价格 <b>*</b>
-        <input id="f_price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="必填，无料填 0" />
+        <input id="f_price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="必填，无料/打卡填 0" />
       </label>
       <label class="field">数量 <b>*</b>
         <input id="f_qty" type="number" min="1" step="1" inputmode="numeric" value="1" />
@@ -212,6 +220,7 @@
           <option value="benzi">本子</option>
           <option value="guzi">谷子</option>
           <option value="wuliao">无料</option>
+          <option value="daka">打卡</option>
         </select>
       </label>
       <label class="field">状态
@@ -241,16 +250,9 @@
       <label class="field" id="pickupWrap">场取截止（选填）
         <input id="f_pickup_deadline" placeholder="如 day1 14:00" />
       </label>
-      <label class="field">售卖日期
-        <select id="f_day">
-          <option value="both">双日</option>
-          <option value="day1">day1</option>
-          <option value="day2">day2</option>
-        </select>
-      </label>
       <label class="field">购买日期
         <select id="f_buyday">
-          <option value="">自动（跟随售卖日期）</option>
+          <option value="both">双日</option>
           <option value="day1">day1</option>
           <option value="day2">day2</option>
         </select>
@@ -302,7 +304,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const HALL_NAMES = {1:'壹',2:'贰',3:'叁',4:'肆',5:'伍',6:'陆',7:'柒',8:'捌'};
+const HALL_NAMES = {1:'壹',2:'贰',3:'叁',4:'肆',5:'伍',6:'陆',8:'捌'};
 function hallLabel(n){ return HALL_NAMES[n] || String(n); }
 
 const DB_NAME = 'doujin_shopping_list';
@@ -363,7 +365,14 @@ function bindEvents(){
 
   $('#f_owner').onchange = ()=>{ $('#proxyWrap').style.display = $('#f_owner').value==='proxy' ? 'flex':'none'; };
   $('#f_sale').onchange = togglePickupField;
-  $('#f_day').onchange = ()=>{ toggleDayStockFields(); syncBuyDayFromSaleDay(); };
+
+  $('#f_cat').onchange = ()=>{
+    const cat = $('#f_cat').value;
+    const priceInput = $('#f_price');
+    if((cat==='wuliao' || cat==='daka') && (priceInput.value==='' || priceInput.value==='0')){
+      priceInput.value = '0';
+    }
+  };
 
   $('#f_cover').onchange = e=>{
     const f = e.target.files[0]; if(!f) return;
@@ -404,22 +413,11 @@ function bindChips(sel, key){
     render();
   });
 }
-function toggleDayStockFields(){
-  const day = $('#f_day').value;
-  $('#stockD1Wrap').style.display = (day==='both' || day==='day1') ? 'flex' : 'none';
-  $('#stockD2Wrap').style.display = (day==='both' || day==='day2') ? 'flex' : 'none';
-}
 function togglePickupField(){
   const isPickup = $('#f_sale').value === 'changqu';
   const wrap = $('#pickupWrap');
   if(isPickup){ wrap.classList.remove('hide'); }
   else { wrap.classList.add('hide'); }
-}
-function syncBuyDayFromSaleDay(){
-  const day = $('#f_day').value;
-  if(day==='day1' || day==='day2'){
-    if(!$('#f_buyday').value) $('#f_buyday').value = day;
-  }
 }
 function showPreview(){
   const row = $('#previewRow'), img = $('#previewImg');
@@ -431,7 +429,8 @@ function openSheet(item){
   editingCover = item?.cover_url || null;
   $('#sheetTitle').textContent = item ? '编辑展品' : '添加展品';
   $('#f_id').value = item?.id || '';
-  $('#f_hall').value = item?.hall_no || 1;
+  const hallVal = item?.hall_no || 1;
+  $('#f_hall').value = HALL_NAMES[hallVal] ? hallVal : 1;
   $('#f_booth').value = item?.booth_no || '';
   $('#f_name').value = item?.name || '';
   $('#f_price').value = item?.price ?? '';
@@ -444,8 +443,7 @@ function openSheet(item){
 
   $('#f_sale').value = item?.sale_method || '';
   $('#f_pickup_deadline').value = item?.pickup_deadline || '';
-  $('#f_day').value = item?.sale_day || 'both';
-  $('#f_buyday').value = item?.buy_day || '';
+  $('#f_buyday').value = item?.buy_day || 'both';
 
   $('#f_stock_d1').value = (item?.stock_d1 ?? '');
   $('#f_stock_d2').value = (item?.stock_d2 ?? '');
@@ -456,7 +454,6 @@ function openSheet(item){
   $('#f_author').value = item?.author || '';
   $('#f_note').value = item?.note || '';
   $('#f_cover').value = '';
-  toggleDayStockFields();
   togglePickupField();
   showPreview();
   $('#mask').classList.add('on');
@@ -470,17 +467,15 @@ async function saveItem(){
   const qty = parseInt($('#f_qty').value,10);
   if(!name){ toast('请填写展品名称'); return; }
   if(!booth){ toast('请填写摊位号'); return; }
-  if(priceStr==='' || isNaN(Number(priceStr)) || Number(priceStr)<0){ toast('请填写正确的价格（无料填 0）'); return; }
+  if(priceStr==='' || isNaN(Number(priceStr)) || Number(priceStr)<0){ toast('请填写正确的价格（无料/打卡填 0）'); return; }
   if(!qty || qty<1){ toast('数量至少为 1'); return; }
 
-  const saleDay = $('#f_day').value;
   let stock_d1 = parseInt($('#f_stock_d1').value,10);
   let stock_d2 = parseInt($('#f_stock_d2').value,10);
   if(!Number.isFinite(stock_d1)) stock_d1 = null;
   if(!Number.isFinite(stock_d2)) stock_d2 = null;
 
-  let buyDay = $('#f_buyday').value;
-  if(!buyDay){ buyDay = (saleDay==='both') ? 'day1' : saleDay; }
+  const buyDay = $('#f_buyday').value || 'both';
 
   const saleMethod = $('#f_sale').value;
   const pickupDeadline = saleMethod==='changqu' ? $('#f_pickup_deadline').value.trim() : '';
@@ -499,7 +494,6 @@ async function saveItem(){
     proxy_for: $('#f_owner').value==='proxy' ? $('#f_proxyfor').value.trim() : '',
 
     sale_method: saleMethod,
-    sale_day: saleDay,
     buy_day: buyDay,
     pickup_deadline: pickupDeadline,
     stock_d1: stock_d1,
@@ -521,29 +515,24 @@ async function saveItem(){
   toast(oldId?'已保存':'已添加');
 }
 
-/* ============ 搜索增强 ============ */
-function effectiveBuyDay(it){
-  if(it.buy_day) return it.buy_day;
-  const d = it.sale_day || 'both';
-  return d === 'both' ? 'day1' : d;
-}
+/* ============ 搜索与筛选 ============ */
+const CAT_NAMES = {benzi:'本子',guzi:'谷子',wuliao:'无料',daka:'打卡'};
 function buildHaystack(it){
   const hall = String(it.hall_no || '');
   const hl = hallLabel(it.hall_no);
-  const catName = {benzi:'本子',guzi:'谷子',wuliao:'无料'}[it.category] || '';
+  const catName = CAT_NAMES[it.category] || '';
   const statusName = {pending:'待买',bought:'已买',missed:'未买到'}[it.status] || '';
   const ownerName = it.owner_type==='proxy' ? '代购' : '自用';
   const saleName = it.sale_method==='changfan' ? '场贩' : (it.sale_method==='changqu' ? '场取' : '');
-  const dayName = {both:'双日',day1:'day1',day2:'day2'}[it.sale_day || 'both'] || '';
+  const dayName = {both:'双日',day1:'day1',day2:'day2'}[it.buy_day || 'both'] || '';
   const prioName = {must:'必买',want:'想要',maybe:'随缘'}[it.priority] || '';
-  const buyDay = effectiveBuyDay(it);
 
   return [
     it.name, it.booth_no, hall, hl,
     `${hall}号馆`, `${hall}馆`, `${hl}馆`, `${hl}号馆`,
     `${hl}${it.booth_no}`, `${hl} ${it.booth_no}`, `${hall}号馆${it.booth_no}`,
     it.proxy_for, ownerName,
-    catName, statusName, saleName, dayName, buyDay, prioName,
+    catName, statusName, saleName, dayName, prioName,
     it.fandom, it.author, it.note, it.open_time, it.pickup_deadline
   ].filter(Boolean).join(' ').toLowerCase();
 }
@@ -556,16 +545,13 @@ function filterItems(){
     if(state.cat!=='all' && it.category!==state.cat) return false;
     if(state.hall!=='all' && String(it.hall_no)!==String(state.hall)) return false;
     if(state.sale!=='all' && (it.sale_method||'')!==state.sale) return false;
-
-    if(state.day==='all'){
-    }else if(state.day==='both'){
-      if((it.sale_day||'both') !== 'both') return false;
-    }else if(state.day==='day1'){
-      const sd = it.sale_day || 'both';
-      if(!(sd==='day1' || sd==='both' || effectiveBuyDay(it)==='day1')) return false;
-    }else if(state.day==='day2'){
-      const sd = it.sale_day || 'both';
-      if(!(sd==='day2' || sd==='both' || effectiveBuyDay(it)==='day2')) return false;
+    if(state.day!=='all'){
+      const bd = it.buy_day || 'both';
+      if(state.day==='both'){
+        if(bd !== 'both') return false;
+      }else{
+        if(!(bd===state.day || bd==='both')) return false;
+      }
     }
 
     if(q){
@@ -589,19 +575,25 @@ function sortedFiltered(){
     return a.created_at - b.created_at;
   });
 }
+
 function render(){
   renderStat();
   const list = sortedFiltered();
 
   const card = $('#listCard');
+  const topBar = `<div class="result-bar">
+    <div>当前共 <b>${list.length}</b> 件展品</div>
+    <div>${state.q ? `搜索：${esc(state.q)}` : ''}</div>
+  </div>`;
+
   if(list.length===0){
-    card.innerHTML = `<div class="empty">${state.q ? '没有匹配的展品，试试其他关键词' : '当前筛选下暂无展品，点击“＋ 添加展品”开始记录'}</div>`;
+    card.innerHTML = topBar + `<div class="empty">${state.q ? '没有匹配的展品，试试其他关键词' : '当前筛选下暂无展品，点击“＋ 添加展品”开始记录'}</div>`;
     return;
   }
   const groups = {};
   list.forEach(it=>{ (groups[it.hall_no] ||= []).push(it); });
 
-  let html = '';
+  let html = topBar;
   Object.keys(groups).map(Number).sort((a,b)=>a-b).forEach(hall=>{
     const g = groups[hall];
     const pendingCount = g.filter(i=>i.status==='pending').length;
@@ -647,8 +639,13 @@ function stockText(it){
 }
 
 function itemHtml(it){
-  const catName = {benzi:'本子',guzi:'谷子',wuliao:'无料'}[it.category] || '本子';
+  const catName = CAT_NAMES[it.category] || '本子';
+  const isFreeType = (it.category==='wuliao' || it.category==='daka');
   const sub = (it.price*it.quantity).toFixed(2).replace(/\.00$/,'');
+  const priceHtml = (isFreeType && Number(it.price)===0)
+    ? `<span class="price">${catName}</span>`
+    : `<span class="price">¥${it.price} × ${it.quantity} = ¥${sub}</span>`;
+
   const cover = it.cover_url
     ? `<img class="cover" src="${it.cover_url}" alt="" data-zoom="1">`
     : `<div class="cover-ph">无图</div>`;
@@ -664,7 +661,7 @@ function itemHtml(it){
       <div class="line it-line1">
         <span class="tag ${it.category}">${catName}</span>
         <span class="booth">${hallLabel(it.hall_no)} · ${esc(it.booth_no)}</span>
-        <span class="price">¥${it.price} × ${it.quantity} = ¥${sub}</span>
+        ${priceHtml}
       </div>
       <div class="line it-line2">
         <span>${esc(it.name)}</span>
@@ -691,7 +688,7 @@ function renderStat(){
   const bought = items.filter(i=>i.status==='bought');
   const pending = items.filter(i=>i.status==='pending');
   const missed = items.filter(i=>i.status==='missed');
-  const sum = arr=>arr.reduce((s,i)=>s+i.price*i.quantity,0);
+  const sum = arr=>arr.reduce((s,i)=>s+(Number(i.price)||0)*(Number(i.quantity)||0),0);
   const proxyBought = bought.filter(i=>i.owner_type==='proxy');
   const selfBought = bought.filter(i=>i.owner_type==='self');
 
@@ -700,8 +697,8 @@ function renderStat(){
     <div>待买 <b>${pending.length}</b> 件 / ¥${sum(pending).toFixed(2)}</div>
     <div>已买 <b>${bought.length}</b> 件 / ¥${sum(bought).toFixed(2)}</div>
     <div>未买到 <b>${missed.length}</b> 件</div>
-    <div>自用已花 <b>¥${sum(selfBought).toFixed(2)}</b></div>
-    <div>代购已花 <b>¥${sum(proxyBought).toFixed(2)}</b></div>
+    <div>自用消费 <b>¥${sum(selfBought).toFixed(2)}</b></div>
+    <div>代购消费 <b>¥${sum(proxyBought).toFixed(2)}</b></div>
   `;
 }
 
@@ -717,17 +714,16 @@ function download(filename, content, type='application/octet-stream'){
 function exportExcel(){
   const list = sortedFiltered();
   if(list.length===0){ toast('当前没有可导出的展品'); return; }
-  const headers = ['馆号','摊位号','名称','类型','价格','数量','小计','状态','归属','代购人','售卖方式','售卖日期','购买日期','场取截止','day1备货量','day2备货量','开摊时间','优先级','原作','作者','备注'];
+  const headers = ['馆号','摊位号','名称','类型','价格','数量','小计','状态','归属','代购人','售卖方式','购买日期','场取截止','day1备货量','day2备货量','开摊时间','优先级','原作','作者','备注'];
   const rows = list.map(it=>[
     hallLabel(it.hall_no), it.booth_no, it.name,
-    {benzi:'本子',guzi:'谷子',wuliao:'无料'}[it.category]||'',
+    CAT_NAMES[it.category]||'',
     it.price, it.quantity, (it.price*it.quantity).toFixed(2),
     {pending:'待买',bought:'已买',missed:'未买到'}[it.status]||'',
     it.owner_type==='proxy'?'代购':'自用',
     it.proxy_for||'',
     it.sale_method==='changfan'?'场贩':(it.sale_method==='changqu'?'场取':''),
-    {both:'双日',day1:'day1',day2:'day2'}[it.sale_day||'both']||'',
-    effectiveBuyDay(it),
+    {both:'双日',day1:'day1',day2:'day2'}[it.buy_day||'both']||'',
     it.pickup_deadline || '',
     it.stock_d1 ?? '', it.stock_d2 ?? '',
     it.open_time||'',
@@ -749,10 +745,12 @@ function exportPdf(){
   let bodyHtml = '';
   Object.keys(groups).map(Number).sort((a,b)=>a-b).forEach(hall=>{
     const g = groups[hall];
-    bodyHtml += `<h2>${hallLabel(hall)}（共 ${g.length} 件）</h2>`;
+    bodyHtml += `<h2>${hallLabel(hall)}(共 ${g.length} 件)</h2>`;
     g.forEach(it=>{
-      const catName = {benzi:'本子',guzi:'谷子',wuliao:'无料'}[it.category] || '本子';
+      const catName = CAT_NAMES[it.category] || '本子';
+      const isFreeType = (it.category==='wuliao' || it.category==='daka');
       const sub = (it.price*it.quantity).toFixed(2).replace(/\.00$/,'');
+      const priceStr = (isFreeType && Number(it.price)===0) ? catName : `¥${it.price} × ${it.quantity} = ¥${sub}`;
       const stText = stockText(it);
       const extra = [];
       if(it.open_time) extra.push(`开摊 ${esc(it.open_time)}`);
@@ -762,11 +760,10 @@ function exportPdf(){
       bodyHtml += `<div class="row">
         ${it.cover_url ? `<img src="${it.cover_url}" class="cover">` : `<div class="cover ph">无图</div>`}
         <div class="body">
-          <div class="l1">[${catName}] ${hallLabel(it.hall_no)} · ${esc(it.booth_no)}　<strong>¥${it.price} × ${it.quantity} = ¥${sub}</strong></div>
+          <div class="l1">[${catName}] ${hallLabel(it.hall_no)} · ${esc(it.booth_no)}　<strong>${priceStr}</strong></div>
           <div class="l2">${esc(it.name)}
             ${it.sale_method==='changqu' && it.pickup_deadline ? ` · 场取截止 ${esc(it.pickup_deadline)}` : ''}
             ${stText ? ` · ${stText}` : ''}
-            ${it.priority==='must' ? ' · 必买' : ''}
           </div>
           ${extra.length ? `<div class="l3">${extra.join(' · ')}</div>` : ''}
         </div>
