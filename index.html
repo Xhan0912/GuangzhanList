@@ -227,9 +227,13 @@
         <button class="primary" id="btnAdd">＋ 添加展品</button>
         <button id="btnExportExcel">导出Excel</button>
         <button id="btnExportPdf">导出PDF</button>
+        <button id="btnExportJson">导出JSON</button>
+        <button id="btnImportJson">导入JSON</button>
       </div>
     </div>
     <div class="stat" id="statBar"></div>
+    <div class="sync-line" id="syncLine"></div>
+    <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
   </div>
 
   <div class="card filter-box">
@@ -1282,6 +1286,221 @@ function exportPdf(){
   w.document.close();
   toast('已打开打印视图，选择“另存为 PDF”');
 }
+/* ================= 备份与同步：导出 / 导入 JSON =================
+   用法：整段粘贴到 index.html 主脚本的最后（exportPdf 函数那个 } 之后、脚本结束标签之前）
+   依赖页面上已有：#btnExportJson #btnImportJson #jsonFileInput #syncLine
+   ============================================================== */
+(function(){
+  const BACKUP_APP = 'GuangzhanList';
+  const BACKUP_VERSION = 1;
+  const TS_KEY = 'gzl_last_backup_at';
+  let pending = null;
+  const q = s => document.querySelector(s);
+
+  /* ---------- 样式（自动注入，不用改 <style>） ---------- */
+  const style = document.createElement('style');
+  style.textContent = `
+    .sync-line{font-size:11px;color:var(--sub);margin-top:6px;line-height:1.5}
+    .sync-desc{font-size:13px;line-height:1.7;word-break:break-all}
+    .sync-desc b{color:var(--gold-dark)}
+    .sync-tip{font-size:11px;color:var(--sub);line-height:1.7;margin:10px 0 14px;background:#faf7f1;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+    .sync-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .sync-actions button{flex:1;min-width:96px;padding:9px 10px;font-size:13px}
+  `;
+  document.head.appendChild(style);
+
+  /* ---------- 导入确认弹窗（自动插入，不用改 <body>） ---------- */
+  const mask = document.createElement('div');
+  mask.className = 'mask';
+  mask.id = 'syncMask';
+  mask.innerHTML = `
+    <div class="sheet">
+      <h2>导入备份</h2>
+      <div class="sync-desc" id="syncDesc"></div>
+      <div class="sync-tip">合并：保留本地记录，同一件（id 相同）以更新时间较新的为准<br>覆盖：清空本地全部展品，整体替换为文件内容</div>
+      <div class="sync-actions">
+        <button class="primary" id="syncMerge" type="button">合并导入</button>
+        <button class="danger" id="syncReplace" type="button">清空并覆盖</button>
+        <button id="syncCancel" type="button">取消</button>
+      </div>
+    </div>`;
+  document.body.appendChild(mask);
+
+  /* ---------- 小工具 ---------- */
+  const pad2 = n => String(n).padStart(2,'0');
+  function stamp(){
+    const d = new Date();
+    return `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+  }
+  function closeMask(){ pending = null; mask.classList.remove('on'); }
+  function readFileText(file){
+    if(typeof file.text === 'function') return file.text();
+    return new Promise((res, rej)=>{
+      const r = new FileReader();
+      r.onload = ()=>res(String(r.result || ''));
+      r.onerror = ()=>rej(r.error);
+      r.readAsText(file, 'utf-8');
+    });
+  }
+  function updateSyncLine(){
+    const el = q('#syncLine');
+    if(!el) return;
+    let t = 0;
+    try{ t = Number(localStorage.getItem(TS_KEY)) || 0; }catch(e){}
+    el.textContent = t
+      ? `上次导出备份：${new Date(t).toLocaleString('zh-CN', { hour12:false })} · 换设备时用「导入JSON」恢复`
+      : '还没有导出过备份 · 建议先「导出JSON」存到手机或网盘，再在另一台设备「导入JSON」';
+  }
+
+  /* ---------- 导出 ---------- */
+  function exportJson(){
+    if(!items.length){ toast('当前没有可导出的展品'); return; }
+    const payload = {
+      app: BACKUP_APP,
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      count: items.length,
+      items: items.map(it=>({ ...it }))      // 全字段，covers 的 base64 一起带走
+    };
+    const text = JSON.stringify(payload, null, 2);
+    download(`逛展清单_备份_${stamp()}.json`, text, 'application/json;charset=utf-8');
+    try{ localStorage.setItem(TS_KEY, String(Date.now())); }catch(e){}
+    updateSyncLine();
+    toast(`已导出 ${items.length} 件（${(new Blob([text]).size/1048576).toFixed(1)} MB）`);
+  }
+
+  /* ---------- 字段校正：脏数据也能落进库 ---------- */
+  function sanitizeItem(o){
+    if(!o || typeof o !== 'object') return null;
+    const name = String(o.name ?? '').trim();
+    if(!name) return null;
+    const num = (v, d)=>{ const n = Number(v); return Number.isFinite(n) ? n : d; };
+    const intOrNull = v => (v === null || v === undefined || v === '') ? null : (Number.isFinite(Number(v)) ? Math.round(Number(v)) : null);
+    const pick = (v, list, d)=> list.includes(v) ? v : d;
+    const covers = Array.isArray(o.covers) ? o.covers.filter(u=>typeof u === 'string' && u) : [];
+    if(!covers.length && typeof o.cover_url === 'string' && o.cover_url) covers.push(o.cover_url);
+    const now = Date.now();
+    return {
+      id: String(o.id || `it_${now}_${Math.random().toString(36).slice(2,7)}`),
+      hall_no: num(o.hall_no, 1),
+      booth_no: String(o.booth_no ?? '').trim(),
+      name,
+      price: Math.max(0, num(o.price, 0)),
+      quantity: Math.max(1, Math.round(num(o.quantity, 1))),
+      category: pick(o.category, ['benzi','guzi','wuliao','daka'], 'benzi'),
+      status: pick(o.status, ['pending','bought','missed'], 'pending'),
+      owner_type: o.owner_type === 'proxy' ? 'proxy' : 'self',
+      proxy_for: String(o.proxy_for ?? ''),
+      sale_method: pick(o.sale_method, ['changfan','changqu'], ''),
+      buy_day: pick(o.buy_day, ['both','day1','day2'], 'both'),
+      pickup_deadline: String(o.pickup_deadline ?? ''),
+      stock_d1: intOrNull(o.stock_d1),
+      stock_d2: intOrNull(o.stock_d2),
+      open_time: String(o.open_time ?? ''),
+      priority: pick(o.priority, ['must','want','maybe'], ''),
+      cpp_hot: num(o.cpp_hot, 0),
+      fandom: String(o.fandom ?? ''),
+      author: String(o.author ?? ''),
+      note: String(o.note ?? ''),
+      covers,
+      cover_url: covers[0] || '',
+      created_at: num(o.created_at, now),
+      updated_at: num(o.updated_at, now)
+    };
+  }
+  function normalizeBackup(raw){
+    let arr = null;
+    if(Array.isArray(raw)) arr = raw;
+    else if(raw && typeof raw === 'object' && Array.isArray(raw.items)) arr = raw.items;
+    else if(raw && typeof raw === 'object' && Array.isArray(raw.data)) arr = raw.data;
+    if(!arr) return null;
+    const map = new Map();
+    arr.forEach(o=>{ const it = sanitizeItem(o); if(it) map.set(it.id, it); });
+    return [...map.values()];
+  }
+
+  /* ---------- 批量读写 ---------- */
+  function putMany(list){
+    return new Promise((res, rej)=>{
+      if(!list.length){ res(); return; }
+      const t = db.transaction(STORE, 'readwrite');
+      const store = t.objectStore(STORE);
+      list.forEach(it=>store.put(it));
+      t.oncomplete = ()=>res();
+      t.onerror = ()=>rej(t.error || new Error('写入失败'));
+      t.onabort = ()=>rej(t.error || new Error('写入被中断'));
+    });
+  }
+  function clearAllItems(){
+    return new Promise((res, rej)=>{
+      const t = db.transaction(STORE, 'readwrite');
+      t.objectStore(STORE).clear();
+      t.oncomplete = ()=>res();
+      t.onerror = ()=>rej(t.error || new Error('清空失败'));
+    });
+  }
+
+  /* ---------- 导入 ---------- */
+  async function onPick(e){
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    let raw;
+    try{ raw = JSON.parse(await readFileText(file)); }
+    catch(err){ toast('导入失败：不是合法的 JSON 文件'); return; }
+    const list = normalizeBackup(raw);
+    if(!list){ toast('导入失败：文件里找不到 items 数组'); return; }
+    if(!list.length){ toast('这个备份里没有展品'); return; }
+    if(raw && raw.app && raw.app !== BACKUP_APP) toast('提示：该文件来源可能不是本清单');
+    pending = list;
+    q('#syncDesc').innerHTML = `${esc(file.name)}<br>文件内 <b>${list.length}</b> 件 ｜ 本地现有 <b>${items.length}</b> 件`;
+    mask.classList.add('on');
+  }
+
+  async function applyImport(mode){
+    const list = pending;
+    mask.classList.remove('on');
+    if(!list) return;
+    pending = null;
+    try{
+      if(mode === 'replace'){
+        await clearAllItems();
+        await putMany(list);
+        items = await getAll();
+        render(); updateSyncLine();
+        toast(`已覆盖导入，共 ${items.length} 件`);
+        return;
+      }
+      const cur = await getAll();
+      const map = new Map(cur.map(i=>[i.id, i]));
+      const toWrite = [];
+      let add = 0, upd = 0, skip = 0;
+      list.forEach(it=>{
+        const old = map.get(it.id);
+        if(!old){ toWrite.push(it); add++; return; }
+        if((Number(it.updated_at) || 0) > (Number(old.updated_at) || 0)){ toWrite.push(it); upd++; }
+        else skip++;
+      });
+      await putMany(toWrite);
+      items = await getAll();
+      render(); updateSyncLine();
+      toast(`合并完成：新增 ${add} · 更新 ${upd} · 跳过 ${skip}`);
+    }catch(err){
+      console.error(err);
+      toast('导入出错：' + (err && err.message ? err.message : '未知错误'));
+    }
+  }
+
+  /* ---------- 绑定 ---------- */
+  q('#btnExportJson').onclick = exportJson;
+  q('#btnImportJson').onclick = ()=>{ const i = q('#jsonFileInput'); i.value = ''; i.click(); };
+  q('#jsonFileInput').onchange = onPick;
+  q('#syncMerge').onclick = ()=>applyImport('merge');
+  q('#syncReplace').onclick = ()=>applyImport('replace');
+  q('#syncCancel').onclick = closeMask;
+  mask.onclick = e=>{ if(e.target === mask) closeMask(); };
+  updateSyncLine();
+})();
+
 </script>
 <script>
 if ('serviceWorker' in navigator) {
