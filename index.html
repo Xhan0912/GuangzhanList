@@ -364,7 +364,7 @@
       <label class="field">购买日期
         <select id="f_buyday">
           <option value="setup">布展日</option>
-          <option value="both">双日</option>
+          <option value="both" selected>双日</option>
           <option value="day1">day1</option>
           <option value="day2">day2</option>
         </select>
@@ -1116,16 +1116,13 @@ const BUYDAY_DAYS = {
 };
 function dayMatch(buyDay, tab){
   if(tab === 'all') return true;
-
-  const bd = buyDay || 'both'; // 旧数据默认按双日处理
-
+  const bd = buyDay || 'both';
   if(tab === 'setup') return bd === 'setup';
-  if(tab === 'both')  return bd === 'both';
   if(tab === 'day1')  return bd === 'day1' || bd === 'both';
   if(tab === 'day2')  return bd === 'day2' || bd === 'both';
+  if(tab === 'both')  return bd === 'both' || bd === 'day1' || bd === 'day2';
   return true;
 }
-
 function itemHtml(it){
   const catName = CAT_NAMES[it.category] || '本子';
   const price = Number(it.price) || 0;
