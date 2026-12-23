@@ -1116,10 +1116,13 @@ const BUYDAY_DAYS = {
 };
 function dayMatch(buyDay, tab){
   if(tab === 'all') return true;
-  if(tab === 'setup') return buyDay === 'setup';
-  if(tab === 'day1') return buyDay === 'day1' || buyDay === 'both';
-  if(tab === 'day2') return buyDay === 'day2' || buyDay === 'both';
-  if(tab === 'both') return buyDay === 'both';
+
+  const bd = buyDay || 'both'; // 旧数据默认按双日处理
+
+  if(tab === 'setup') return bd === 'setup';
+  if(tab === 'both')  return bd === 'both';
+  if(tab === 'day1')  return bd === 'day1' || bd === 'both';
+  if(tab === 'day2')  return bd === 'day2' || bd === 'both';
   return true;
 }
 
