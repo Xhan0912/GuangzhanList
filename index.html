@@ -93,6 +93,9 @@
   .tag.stock{background:#f5f1e6;color:#7a6a45}
   .tag.pickup{background:#ffece6;color:#b5543d}
   .tag.cpp{background:#eef2ff;color:#4f5bb5}
+  .promo-link{display:inline-block;align-self:flex-start;max-width:100%;margin-top:2px;font-size:12px;line-height:1.4;color:var(--blue);text-decoration:none;border-bottom:1px dashed currentColor;word-break:break-all}
+  .promo-link:active{opacity:.65}
+
   .price{font-weight:700;color:var(--gold-dark);white-space:nowrap}
   .booth{color:var(--sub);font-size:12px;white-space:nowrap}
   .status-btn{border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:999px;padding:3px 9px;font-size:12px}
@@ -396,7 +399,11 @@
       </label>
       <label class="field full">备注（选填）
         <textarea id="f_note" placeholder="如 特典、限购、排队提示、#标签"></textarea>
+      </label>      
+      <label class="field full">摊宣链接（选填）
+        <input id="f_link" type="url" inputmode="url" placeholder="如 https://x.com/xxx/status/123456" />
       </label>
+
       <label class="field full">封面图（选填，可多选）
         <input id="f_cover" type="file" accept="image/*" multiple />
       </label>
@@ -885,6 +892,8 @@ function openSheet(item){
   $('#f_fandom').value = item?.fandom || '';
   $('#f_author').value = item?.author || '';
   $('#f_note').value = item?.note || '';
+  $('#f_link').value = item?.promo_url || '';
+  $('#f_link').value = item?.promo_url || '';
   $('#f_cover').value = '';
   togglePickupField();
   renderPreviewList();
@@ -939,6 +948,10 @@ async function saveItem(){
     fandom: $('#f_fandom').value.trim(),
     author: $('#f_author').value.trim(),
     note: $('#f_note').value.trim(),
+    promo_url: normUrl($('#f_link').value),
+
+
+    
 
     covers: [...editingCovers],
     cover_url: editingCovers[0] || '',
@@ -1170,6 +1183,8 @@ function itemHtml(it){
       </div>
       ${extra.length ? `<div class="meta">${extra.join(' · ')}</div>` : ''}
       ${it.note ? `<div class="meta">备注：${esc(it.note)}</div>` : ''}
+      ${safeUrl(it.promo_url) ? `<a class="promo-link" href="${esc(safeUrl(it.promo_url))}" target="_blank" rel="noopener noreferrer">摊宣链接</a>` : ''}
+
       <div class="line it-line3">
         <button class="status-btn ${it.status==='pending'?'on':''}" data-status-btn="pending" data-id="${it.id}">待买</button>
         <button class="status-btn ${it.status==='bought'?'on':''}" data-status-btn="bought" data-id="${it.id}">已买</button>
@@ -1182,6 +1197,22 @@ function itemHtml(it){
     </div>
   </div>`;
 }
+
+/* 摊宣链接：自动补协议，只放行 http/https，避免 javascript: 之类被当成链接 */
+function normUrl(u){
+  const s = String(u ?? '').trim();
+  if(!s) return '';
+  if(/^https?:\/\//i.test(s)) return s;
+  if(/^\/\//.test(s)) return 'https:' + s;
+  if(/^[a-z][a-z0-9+.-]*:/i.test(s)) return '';   // 其它协议直接丢掉
+  return 'https://' + s.replace(/^\/+/, '');
+}
+function safeUrl(u){
+  const s = normUrl(u);
+  return /^https?:\/\/[^\s]+$/i.test(s) ? s : '';
+}
+
+
 function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 function renderStat(){
@@ -1214,7 +1245,7 @@ function download(filename, content, type='application/octet-stream'){
 function exportExcel(){
   const list = sortedFiltered();
   if(list.length===0){ toast('当前没有可导出的展品'); return; }
-  const headers = ['馆号','摊位号','名称','类型','价格','数量','小计','状态','归属','代购人','售卖方式','购买日期','场取截止','day1备货量','day2备货量','开摊时间','优先级','CPP热度','原作','作者','备注'];
+  const headers = ['馆号','摊位号','名称','类型','价格','数量','小计','状态','归属','代购人','售卖方式','购买日期','场取截止','day1备货量','day2备货量','开摊时间','优先级','CPP热度','原作','作者','备注','摊宣链接'];
   const rows = list.map(it=>[
     hallLabel(it.hall_no), it.booth_no, it.name,
     CAT_NAMES[it.category]||'',
@@ -1230,7 +1261,7 @@ function exportExcel(){
     it.open_time||'',
     {must:'必买',want:'想要',maybe:'随缘'}[it.priority]||'',
     (Number(it.cpp_hot)||0) || '',
-    it.fandom||'', it.author||'', it.note||''
+    it.fandom||'', it.author||'', it.note||'',it.promo_url||''
   ]);
   const trs = [headers, ...rows].map(r=>'<tr>'+r.map(c=>`<td>${String(c ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</td>`).join('')+'</tr>').join('');
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>td{border:1px solid #ccc;padding:4px 6px;font-size:12px}th{font-weight:bold}</style></head><body><table>${trs}</table></body></html>`;
@@ -1260,6 +1291,8 @@ function exportPdf(){
       if(it.fandom) extra.push('原作：'+esc(it.fandom));
       if(it.author) extra.push('作者：'+esc(it.author));
       if(it.note) extra.push('备注：'+esc(it.note));
+      if(it.promo_url) extra.push('摊宣：'+esc(it.promo_url));
+
       const covers = getCovers(it);
       const coverSrc = covers[0] || it.cover_url || '';
       bodyHtml += `<div class="row">
@@ -1420,6 +1453,8 @@ function exportPdf(){
       fandom: String(o.fandom ?? ''),
       author: String(o.author ?? ''),
       note: String(o.note ?? ''),
+      promo_url: normUrl(o.promo_url ?? o.link ?? ''),
+
       covers,
       cover_url: covers[0] || '',
       created_at: num(o.created_at, now),
