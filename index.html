@@ -1016,9 +1016,9 @@ function filterItems(){
     if(state.cat!=='all' && it.category!==state.cat) return false;
     if(state.hall!=='all' && String(it.hall_no)!==String(state.hall)) return false;
     if(state.sale!=='all' && (it.sale_method||'')!==state.sale) return false;
-    if(state.day!=='all'){
+    if(state.day !== 'all'){
       const bd = it.buy_day || 'both';
-      if(state.day!=='all' && !dayMatch(it.buy_day || 'both', state.day)) return false;
+      if(!dayMatch(bd, state.day)) return false;
     }
 
     if(q){
@@ -1115,9 +1115,12 @@ const BUYDAY_DAYS = {
   setup: ['setup']
 };
 function dayMatch(buyDay, tab){
-  const days = BUYDAY_DAYS[buyDay] || BUYDAY_DAYS.both;
-  if(tab === 'both') return days.includes('day1') && days.includes('day2');
-  return days.includes(tab);
+  if(tab === 'all') return true;
+  if(tab === 'setup') return buyDay === 'setup';
+  if(tab === 'day1') return buyDay === 'day1' || buyDay === 'both';
+  if(tab === 'day2') return buyDay === 'day2' || buyDay === 'both';
+  if(tab === 'both') return buyDay === 'both';
+  return true;
 }
 
 function itemHtml(it){
