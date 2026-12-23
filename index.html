@@ -34,11 +34,14 @@
   label.field b{color:var(--red);font-weight:400}
 
   .top-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
-  .top-actions{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+  /* .top-actions{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap} */
+  .top-actions{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:nowrap}
+  .top-actions button{white-space:nowrap}
   @media(max-width:560px){
     .top-head{align-items:stretch}
     .top-head .grow{width:100%;flex:0 0 100%}
-    .top-actions{width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    /* .top-actions{width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;gap:6px} */
+    .top-actions{width:100%;margin-left:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
     .top-actions #btnAdd{grid-column:1 / -1}
     .top-actions button{width:100%;text-align:center}
   }
@@ -283,6 +286,7 @@
     <div class="filter-line">
       <span class="lbl">日期</span>
       <button class="chip on" data-day="all">全部</button>
+      <button class="chip" data-day="setup">布展日</button>
       <button class="chip" data-day="both">双日</button>
       <button class="chip" data-day="day1">day1</button>
       <button class="chip" data-day="day2">day2</button>
@@ -359,6 +363,7 @@
       </label>
       <label class="field">购买日期
         <select id="f_buyday">
+          <option value="setup">布展日</option>
           <option value="both">双日</option>
           <option value="day1">day1</option>
           <option value="day2">day2</option>
@@ -989,7 +994,8 @@ function buildHaystack(it){
   const statusName = {pending:'待买',bought:'已买',missed:'未买到'}[it.status] || '';
   const ownerName = it.owner_type==='proxy' ? '代购' : '自用';
   const saleName = it.sale_method==='changfan' ? '场贩' : (it.sale_method==='changqu' ? '场取' : '');
-  const dayName = {both:'双日',day1:'day1',day2:'day2'}[it.buy_day || 'both'] || '';
+  // const dayName = {both:'双日',day1:'day1',day2:'day2'}[it.buy_day || 'both'] || '';
+  const dayName = {both:'双日',day1:'day1',day2:'day2',setup:'布展日'}[it.buy_day || 'both'] || '';
   const prioName = {must:'必买',want:'想要',maybe:'随缘'}[it.priority] || '';
 
   return [
@@ -1106,6 +1112,17 @@ function stockText(it){
   if(d1!==null) return `d1 ${d1}`;
   return `d2 ${d2}`;
 }
+const BUYDAY_DAYS = {
+  both:  ['day1','day2'],
+  day1:  ['day1'],
+  day2:  ['day2'],
+  setup: ['setup']
+};
+function dayMatch(buyDay, tab){
+  const days = BUYDAY_DAYS[buyDay] || BUYDAY_DAYS.both;
+  if(tab === 'both') return days.includes('day1') && days.includes('day2');
+  return days.includes(tab);
+}
 
 function itemHtml(it){
   const catName = CAT_NAMES[it.category] || '本子';
@@ -1207,7 +1224,8 @@ function exportExcel(){
     it.owner_type==='proxy'?'代购':'自用',
     it.proxy_for||'',
     it.sale_method==='changfan'?'场贩':(it.sale_method==='changqu'?'场取':''),
-    {both:'双日',day1:'day1',day2:'day2'}[it.buy_day||'both']||'',
+    // {both:'双日',day1:'day1',day2:'day2'}[it.buy_day||'both']||'',
+    {both:'双日',day1:'day1',day2:'day2',setup:'布展日'}[it.buy_day||'both']||'',
     it.pickup_deadline || '',
     it.stock_d1 ?? '', it.stock_d2 ?? '',
     it.open_time||'',
@@ -1392,7 +1410,8 @@ function exportPdf(){
       owner_type: o.owner_type === 'proxy' ? 'proxy' : 'self',
       proxy_for: String(o.proxy_for ?? ''),
       sale_method: pick(o.sale_method, ['changfan','changqu'], ''),
-      buy_day: pick(o.buy_day, ['both','day1','day2'], 'both'),
+      // buy_day: pick(o.buy_day, ['both','day1','day2'], 'both'),
+      buy_day: pick(o.buy_day, ['both','day1','day2','setup'], 'both'),
       pickup_deadline: String(o.pickup_deadline ?? ''),
       stock_d1: intOrNull(o.stock_d1),
       stock_d2: intOrNull(o.stock_d2),
