@@ -1018,11 +1018,7 @@ function filterItems(){
     if(state.sale!=='all' && (it.sale_method||'')!==state.sale) return false;
     if(state.day!=='all'){
       const bd = it.buy_day || 'both';
-      if(state.day==='both'){
-        if(bd !== 'both') return false;
-      }else{
-        if(!(bd===state.day || bd==='both')) return false;
-      }
+      if(state.day!=='all' && !dayMatch(it.buy_day || 'both', state.day)) return false;
     }
 
     if(q){
