@@ -66,16 +66,17 @@
   }
   .result-bar b{color:var(--gold-dark);font-size:14px}
 
-  .item{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
+  .item{position:relative;display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
   .item:last-child{border-bottom:none}
 
+  .cpp-corner{position:absolute;top:6px;right:0;z-index:2;pointer-events:none;}
   .cover-wrap{display:flex;flex-direction:column;align-items:center;flex:none;width:64px;cursor:zoom-in}
   .cover{width:64px;height:86px;border-radius:8px;background:#eee;object-fit:cover;display:block;border:1px solid var(--line)}
   .cover-idx{margin-top:4px;font-size:11px;color:var(--sub);line-height:1.2;white-space:nowrap;text-align:center}
   .cover-ph{width:64px;height:86px;border-radius:8px;background:#f1ece2;display:flex;align-items:center;justify-content:center;color:#c9bfae;font-size:11px;flex:none;border:1px solid var(--line)}
 
   .it-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-  .it-right{display:flex;flex-direction:column;gap:6px;flex:none;margin-left:auto}
+  .it-right{display:flex;flex-direction:column;gap:6px;flex:none;padding-top: 24px;}
   .line{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
   .it-line1{font-weight:600;font-size:13px}
   .it-line2{font-weight:700;font-size:14px}
@@ -88,6 +89,7 @@
   .tag.sale{background:#f0edff;color:#6a5acd}
   .tag.stock{background:#f5f1e6;color:#7a6a45}
   .tag.pickup{background:#ffece6;color:#b5543d}
+  .tag.cpp{background:#eef2ff;color:#4f5bb5}
   .price{font-weight:700;color:var(--gold-dark);white-space:nowrap}
   .booth{color:var(--sub);font-size:12px;white-space:nowrap}
   .status-btn{border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:999px;padding:3px 9px;font-size:12px}
@@ -132,7 +134,6 @@
   .back-top.on{display:flex}
   .back-top:active{transform:scale(.92)}
 
-/* 放大预览：双指缩放 + 放大后拖动平移 */
 .lightbox{
   position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;
   flex-direction:column;align-items:center;justify-content:center;z-index:100;padding:16px;
@@ -189,6 +190,7 @@
   @media(max-width:560px){
     .lb-prev{left:-6px}
     .lb-next{right:-6px}
+    .lb-close{top:12px;right:12px;width:36px;height:36px;font-size:22px;line-height:32px}
   }
 
   @media(max-width:560px){
@@ -304,8 +306,11 @@
       <label class="field">摊位号 <b>*</b>
         <input id="f_booth" placeholder="如 A01" />
       </label>
-      <label class="field full">展品名称 <b>*</b>
+      <label class="field">展品名称 <b>*</b>
         <input id="f_name" placeholder="如 西游记" />
+      </label>
+      <label class="field">CPP 热度<b>*</b>
+        <input id="f_cpp" type="number" min="0" step="1" inputmode="decimal" placeholder="默认 0" value="0" />
       </label>
       <label class="field">价格 <b>*</b>
         <input id="f_price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="默认 999，无料/打卡填 0" value="999" />
@@ -458,7 +463,6 @@ function getCovers(it){
   return [];
 }
 
-/* ===== Lightbox 缩放 / 平移状态（唯一一份） ===== */
 let lbScale = 1;
 let lbTx = 0, lbTy = 0;
 let lbLastDist = 0;
@@ -503,7 +507,6 @@ function bindLightboxGestures(){
   const lb = $('#lightbox');
   const img = $('#lightboxImg');
 
-  // 双指缩放 + 单指平移
   lb.addEventListener('touchstart', e=>{
     if(e.touches.length === 2){
       e.preventDefault();
@@ -584,7 +587,6 @@ function bindLightboxGestures(){
     }
   }, {passive:true});
 
-  // 双击还原
   lb.addEventListener('touchend', ()=>{
     const now = Date.now();
     if(now - lbLastTap < 280){
@@ -593,7 +595,6 @@ function bindLightboxGestures(){
     lbLastTap = now;
   });
 
-  // 鼠标拖动 + 滚轮
   lb.addEventListener('mousedown', e=>{
     if(e.button !== 0 || e.target.tagName === 'BUTTON') return;
     if(e.target.closest('.lb-dots')) return;
@@ -664,9 +665,9 @@ function bindEvents(){
   $('#lightbox').addEventListener('click', e=>{
     if(e.target.id === 'lightbox') closeLightbox();
   });
+  $('#lbClose').onclick = e=>{ e.stopPropagation(); closeLightbox(); };
   $('#lbPrev').onclick = e=>{ e.stopPropagation(); lbGo(-1); };
   $('#lbNext').onclick = e=>{ e.stopPropagation(); lbGo(1); };
-  $('#lbClose').onclick = e=>{ e.stopPropagation(); closeLightbox(); };
 
   bindLightboxGestures();
 
@@ -853,6 +854,7 @@ function openSheet(item){
   $('#f_hall').value = HALL_NAMES[hallVal] ? hallVal : 1;
   $('#f_booth').value = item?.booth_no || '';
   $('#f_name').value = item?.name || '';
+  $('#f_cpp').value = item ? (item.cpp_hot ?? '0') : '0';
   $('#f_price').value = item ? (item.price ?? '') : '999';
   $('#f_qty').value = item?.quantity || 1;
   $('#f_cat').value = item?.category || 'benzi';
@@ -897,9 +899,11 @@ async function saveItem(){
   if(!Number.isFinite(stock_d2)) stock_d2 = null;
 
   const buyDay = $('#f_buyday').value || 'both';
-
   const saleMethod = $('#f_sale').value;
   const pickupDeadline = saleMethod==='changqu' ? $('#f_pickup_deadline').value.trim() : '';
+
+  const cppVal = $('#f_cpp').value.trim();
+  const cppHot = cppVal === '' ? 0 : Number(cppVal);
 
   const oldId = $('#f_id').value;
   const item = {
@@ -922,6 +926,7 @@ async function saveItem(){
     open_time: $('#f_open_time').value.trim(),
 
     priority: $('#f_prio').value,
+    cpp_hot: Number.isFinite(cppHot) ? cppHot : 0,
     fandom: $('#f_fandom').value.trim(),
     author: $('#f_author').value.trim(),
     note: $('#f_note').value.trim(),
@@ -1108,6 +1113,10 @@ function itemHtml(it){
     ? ''
     : `<span class="price">¥${price} × ${qty} = ¥${sub}</span>`;
 
+  const cppHot = Number(it.cpp_hot) || 0;
+  const cppCornerHtml = cppHot > 0
+  ? `<span class="tag cpp cpp-corner"># ${cppHot}</span>`
+  : '';
   const covers = getCovers(it);
   let coverHtml;
   if(covers.length){
@@ -1126,6 +1135,7 @@ function itemHtml(it){
   if(it.author) extra.push('作者：'+esc(it.author));
 
   return `<div class="item">
+    ${cppCornerHtml}
     ${coverHtml}
     <div class="it-body">
       <div class="line it-line1">
@@ -1184,7 +1194,7 @@ function download(filename, content, type='application/octet-stream'){
 function exportExcel(){
   const list = sortedFiltered();
   if(list.length===0){ toast('当前没有可导出的展品'); return; }
-  const headers = ['馆号','摊位号','名称','类型','价格','数量','小计','状态','归属','代购人','售卖方式','购买日期','场取截止','day1备货量','day2备货量','开摊时间','优先级','原作','作者','备注'];
+  const headers = ['馆号','摊位号','名称','类型','价格','数量','小计','状态','归属','代购人','售卖方式','购买日期','场取截止','day1备货量','day2备货量','开摊时间','优先级','CPP热度','原作','作者','备注'];
   const rows = list.map(it=>[
     hallLabel(it.hall_no), it.booth_no, it.name,
     CAT_NAMES[it.category]||'',
@@ -1198,6 +1208,7 @@ function exportExcel(){
     it.stock_d1 ?? '', it.stock_d2 ?? '',
     it.open_time||'',
     {must:'必买',want:'想要',maybe:'随缘'}[it.priority]||'',
+    (Number(it.cpp_hot)||0) || '',
     it.fandom||'', it.author||'', it.note||''
   ]);
   const trs = [headers, ...rows].map(r=>'<tr>'+r.map(c=>`<td>${String(c ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</td>`).join('')+'</tr>').join('');
@@ -1223,6 +1234,8 @@ function exportPdf(){
       const stText = stockText(it);
       const extra = [];
       if(it.open_time) extra.push(`开摊 ${esc(it.open_time)}`);
+      const cppHot = Number(it.cpp_hot) || 0;
+      if(cppHot > 0) extra.push(`CPP热度 ${esc(cppHot)}`);
       if(it.fandom) extra.push('原作：'+esc(it.fandom));
       if(it.author) extra.push('作者：'+esc(it.author));
       if(it.note) extra.push('备注：'+esc(it.note));
