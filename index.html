@@ -1115,7 +1115,7 @@ function itemHtml(it){
 
   const cppHot = Number(it.cpp_hot) || 0;
   const cppCornerHtml = cppHot > 0
-  ? `<span class="tag cpp cpp-corner"># ${cppHot}</span>`
+  ? `<span class="tag cpp cpp-corner">&#128293;${cppHot}</span>`
   : '';
   const covers = getCovers(it);
   let coverHtml;
